@@ -488,6 +488,67 @@
     }
     .hold-item .sell-info b { font-variant-numeric: tabular-nums; }
 
+    /* 銀行貸款 */
+    .bank-box {
+      margin-top: 14px;
+      padding: 12px 14px;
+      border: 1px solid rgba(34,211,238,0.30);
+      border-radius: 12px;
+      background: rgba(34,211,238,0.06);
+    }
+    .bank-box h3 {
+      margin: 0 0 8px;
+      font-size: 14px;
+      color: var(--accent);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .bank-stats {
+      display: grid; grid-template-columns: repeat(2, 1fr);
+      gap: 4px 14px; font-size: 12px; color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .bank-stats b { color: var(--text); font-variant-numeric: tabular-nums; }
+    .bank-input-row {
+      display: flex; gap: 6px; flex-wrap: wrap;
+      margin-top: 6px;
+    }
+    .bank-input-row input {
+      flex: 1; min-width: 100px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--soft);
+      color: var(--text);
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+      font-family: inherit;
+    }
+    .bank-input-row input:focus {
+      outline: none; border-color: var(--accent);
+    }
+    .bank-quick {
+      display: flex; gap: 6px; flex-wrap: wrap;
+      margin-top: 8px;
+    }
+
+    /* 確認對話框 */
+    .confirm-overlay { z-index: 60; }
+    .confirm-modal { max-width: 380px; text-align: center; }
+    .confirm-modal h2 {
+      margin: 0 0 8px;
+      font-size: 19px;
+      background: none;
+      -webkit-background-clip: initial;
+      background-clip: initial;
+      color: var(--text);
+    }
+    .confirm-modal p {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .confirm-modal .actions-row { justify-content: center; }
+
     /* ---------- 手機響應式 ---------- */
     @media (max-width: 720px) {
       .app { padding: 12px; }
@@ -617,6 +678,18 @@
         <button class="modal-close" id="btn-info-close" type="button" title="關閉">✕</button>
       </div>
       <div id="info-body"></div>
+    </div>
+  </div>
+
+  <!-- 通用確認對話框 -->
+  <div class="overlay confirm-overlay" id="confirm-overlay">
+    <div class="modal confirm-modal">
+      <h2 id="confirm-title">確認</h2>
+      <p id="confirm-message">確定要這麼做嗎？</p>
+      <div class="actions-row">
+        <button class="btn bad" id="confirm-yes" type="button">確定</button>
+        <button class="btn ghost" id="confirm-no" type="button">取消</button>
+      </div>
     </div>
   </div>
 
@@ -753,6 +826,14 @@
       return [19 - i, 1];                  // 15..17 左排（下→上）
     }
 
+    // ---------- 銀行貸款 ----------
+    // 月利率（年利率 12% ≈ 月利率 1%），高利率反映「沒擔保的個人信貸」
+    const BANK_LOAN_RATE = 0.01;
+    // 借款上限：薪水的 24 倍（薪水越高，銀行願意借越多），最少 50,000
+    function bankLoanLimit() {
+      return Math.max(50000, S.salary * 24);
+    }
+
     // ---------- 狀態 ----------
     let S = null;
     let isRolling = false;
@@ -765,7 +846,6 @@
         month: 1,
         cash: p.cash,
         kids: 0,
-        bankruptStreak: 0,
         // 地圖位置（0 = 起點）
         position: 0,
         // 持有：股票多了 avgCost；房子/生意多了 marketValue
@@ -777,6 +857,7 @@
         carLoan: p.carBalance,
         eduLoan: p.eduBalance,
         ccLoan: p.ccBalance,
+        bankLoan: 0, // 銀行信貸（高利率）餘額
         // 動態支付
         homePay: p.homePay,
         carPay: p.carPay,
@@ -811,7 +892,8 @@
       const bizCost     = S.biz.reduce((a, b) => a + b.cost, 0);
 
       const assetsTotal = S.cash + stocksValue + housesCost + bizCost;
-      const liabilitiesTotal = S.homeMortgage + S.carLoan + S.eduLoan + S.ccLoan + housesMortg;
+      const liabilitiesTotal =
+        S.homeMortgage + S.carLoan + S.eduLoan + S.ccLoan + housesMortg + S.bankLoan;
       const netWorth = assetsTotal - liabilitiesTotal;
 
       return {
@@ -1168,18 +1250,17 @@
       S.month += 1;
 
       log(
-        `📅 第 ${S.month - 1} 月 PAYDAY：收入 ${fmt(t.income)}、支出 ${fmt(t.expense)}、` +
+        `📅 第 ${S.month - 1} 月 PAYDAY：收入 ${fmt(t.income)}、支出 ${fmt(t.expense)}（含銀行利息 ${fmt(t.bankInterest)}）、` +
         `現金流 <b class="${t.cashflow >= 0 ? "gain" : "loss"}">${fmt(t.cashflow)}</b>。`
       );
 
       // 房地產與生意每月行情會微幅漂移
       driftMarketValues();
 
-      if (S.cash < 0) {
-        S.bankruptStreak += 1;
-        if (S.bankruptStreak >= 2) { endGame(false); return true; }
-      } else {
-        S.bankruptStreak = 0;
+      // 現金為負 → 自動向銀行借款補足；若銀行也借不出來就破產
+      if (autoCoverNegative()) {
+        endGame(false);
+        return true;
       }
 
       if (t.passive >= t.expense) { endGame(true); return true; }
@@ -1206,6 +1287,7 @@
       const housesPay = S.houses.reduce((a, h) => a + h.mortgagePay, 0);
       const rentNet = rentGross - housesPay; // 淨租金
       const bizCF = S.biz.reduce((a, b) => a + b.cashflow, 0);
+      const bankInterest = Math.round(S.bankLoan * BANK_LOAN_RATE);
 
       const passive = dividends + rentNet + bizCF;
       const income = S.salary + passive;
@@ -1217,10 +1299,12 @@
         S.eduPay +
         S.ccPay +
         S.otherExpense +
-        S.kids * S.kidExpense;
+        S.kids * S.kidExpense +
+        bankInterest;
 
       return {
         dividends, rentGross, housesPay, rentNet, bizCF,
+        bankInterest,
         passive, income, expense,
         cashflow: income - expense,
       };
@@ -1261,15 +1345,23 @@
       overlay.classList.add("show");
     }
 
-    // 計算「顯示用」總支出（含投資房貸）
+    // 計算「顯示用」總支出（含投資房貸與銀行利息）
     function totalExpenseShown(t) {
       return S.tax + S.homePay + S.carPay + S.eduPay + S.ccPay
-           + S.otherExpense + (S.kids * S.kidExpense) + t.housesPay;
+           + S.otherExpense + (S.kids * S.kidExpense)
+           + t.housesPay + t.bankInterest;
     }
 
     // ---------- 渲染 ----------
     function renderAll() {
       if (!S) return;
+
+      // 任何操作後若現金為負 → 自動轉為銀行貸款；若銀行也借爆 → 破產
+      if (!S.gameOver && autoCoverNegative()) {
+        endGame(false);
+        return;
+      }
+
       const t = computeMonthly();
       // top: 基本資訊
       $("t-job").textContent = S.prof.name;
@@ -1353,6 +1445,7 @@
             <tr><td class="muted">其他生活支出</td><td class="r">${fmt(S.otherExpense)}</td></tr>
             <tr><td class="muted">小孩支出</td><td class="r">${fmt(S.kids * S.kidExpense)}</td></tr>
             <tr><td class="muted">投資房貸支付</td><td class="r">${fmt(t.housesPay)}</td></tr>
+            <tr><td class="muted">銀行貸款利息（月利率 ${(BANK_LOAN_RATE*100).toFixed(1)}%）</td><td class="r">${fmt(t.bankInterest)}</td></tr>
             <tr class="total"><td>總支出</td><td class="r">${fmt(expense)}</td></tr>
 
             <tr class="sep total"><td>每月現金流</td><td class="r ${cf>=0?'good':'bad'}">${fmt(cf)}</td></tr>
@@ -1386,20 +1479,37 @@
             <tr><td class="muted">學貸</td><td class="r">${fmt(S.eduLoan)}</td></tr>
             <tr><td class="muted">信用卡</td><td class="r">${fmt(S.ccLoan)}</td></tr>
             <tr><td class="muted">投資房貸</td><td class="r">${fmt(a.housesMortg)}</td></tr>
+            <tr><td class="muted">銀行貸款（月利率 ${(BANK_LOAN_RATE*100).toFixed(1)}%）</td><td class="r ${S.bankLoan>0?'bad':''}">${fmt(S.bankLoan)}</td></tr>
             <tr class="total"><td>總負債</td><td class="r">${fmt(a.liabilitiesTotal)}</td></tr>
 
             <tr class="sep total"><td>淨值</td><td class="r ${a.netWorth>=0?'good':'bad'}">${fmt(a.netWorth)}</td></tr>
           </table>
 
           <div class="tip">
-            <b>提示</b>：用現金一次還清高利率負債（如信用卡），可以立刻減少每月支出，
+            <b>提示</b>：用現金一次還清高利率負債（如信用卡、銀行貸款），可以立刻減少每月支出，
             讓被動收入更快超過總支出。
           </div>
 
           <div class="actions-row" id="info-payoff-actions"></div>
+
+          <div class="bank-box">
+            <h3>🏦 銀行貸款（月利率 ${(BANK_LOAN_RATE*100).toFixed(1)}%）</h3>
+            <div class="bank-stats">
+              <span>目前借款</span><b class="${S.bankLoan>0?'bad':''}">${fmt(S.bankLoan)}</b>
+              <span>每月利息</span><b class="${S.bankLoan>0?'bad':''}">${fmt(Math.round(S.bankLoan*BANK_LOAN_RATE))}</b>
+              <span>借款上限</span><b>${fmt(bankLoanLimit())}</b>
+              <span>可再借</span><b>${fmt(Math.max(0, bankLoanLimit() - S.bankLoan))}</b>
+            </div>
+            <div class="bank-input-row">
+              <input type="number" id="bank-amount" placeholder="輸入金額" min="100" step="100" />
+              <button class="btn small" id="bank-borrow" type="button">借款</button>
+              <button class="btn ghost small" id="bank-repay" type="button">還款</button>
+            </div>
+            <div class="bank-quick" id="bank-quick"></div>
+          </div>
         `;
 
-        // 動態建立還清按鈕
+        // 動態建立還清按鈕（生活負債）
         const acts = $("info-payoff-actions");
         const payoffBtns = [
           { kind: "cc",  label: "信用卡", bal: S.ccLoan,  pay: S.ccPay },
@@ -1413,9 +1523,42 @@
           btn.textContent = p.bal > 0
             ? `還清${p.label} (${fmt(p.bal)})`
             : `無${p.label}`;
-          btn.onclick = () => payoff(p.kind); // 內含 renderAll，會回頭刷新此 modal
+          btn.onclick = () => payoff(p.kind);
           acts.appendChild(btn);
         });
+
+        // 銀行貸款互動
+        const amtInput = $("bank-amount");
+        $("bank-borrow").onclick = () => {
+          const v = parseInt(amtInput.value, 10);
+          if (!v || v <= 0) return;
+          borrowFromBank(v);
+        };
+        $("bank-repay").onclick = () => {
+          const v = parseInt(amtInput.value, 10);
+          if (!v || v <= 0) return;
+          repayBank(v);
+        };
+
+        // 快捷按鈕：借 $5,000、借 $10,000、還清全部
+        const quick = $("bank-quick");
+        const quickAmounts = [5000, 10000];
+        quickAmounts.forEach(amt => {
+          const b = document.createElement("button");
+          b.className = "btn ghost small";
+          b.disabled = S.bankLoan + amt > bankLoanLimit();
+          b.textContent = `借 ${fmt(amt)}`;
+          b.onclick = () => borrowFromBank(amt);
+          quick.appendChild(b);
+        });
+        const repayAllBtn = document.createElement("button");
+        repayAllBtn.className = "btn ghost small";
+        repayAllBtn.disabled = S.bankLoan === 0 || S.cash < S.bankLoan;
+        repayAllBtn.textContent = S.bankLoan > 0
+          ? `全部還清 (${fmt(S.bankLoan)})`
+          : "無銀行貸款";
+        repayAllBtn.onclick = () => repayBank(S.bankLoan);
+        quick.appendChild(repayAllBtn);
       }
     }
 
@@ -1651,7 +1794,8 @@
         "看似薪水高就贏？其實「<b>淨現金流</b>」才是決定你能否累積資產的關鍵。";
       $("modal-tip").innerHTML =
         `<b>玩法</b>：在「人生地圖」上<b>🎲 擲骰子</b>前進 1~6 步，停在哪一格就觸發對應事件（機會卡、額外開支、市場事件、人生事件）。` +
-        `每經過 <b>💰 PAYDAY</b> 就月結一次。看到好的<b>會生現金流</b>的資產就買，當<b>被動收入 ≥ 總支出</b>就贏了！`;
+        `每經過 <b>💰 PAYDAY</b> 就月結一次。看到好的<b>會生現金流</b>的資產就買，當<b>被動收入 ≥ 總支出</b>就贏了！` +
+        `<br><b>💡 提示</b>：現金不夠時可以從「💰 資產負債」開銀行貸款（月利率 ${(BANK_LOAN_RATE*100).toFixed(1)}%），若現金為負會自動轉為貸款；當銀行也借不出來時就破產 GG。`;
       const body = $("modal-body");
       body.innerHTML = "";
       const grid = document.createElement("div");
@@ -1680,6 +1824,60 @@
       $("overlay").classList.remove("show");
     }
 
+    // ---------- 銀行貸款 ----------
+    function borrowFromBank(amount) {
+      if (!S || S.gameOver) return;
+      amount = Math.max(0, Math.floor(amount));
+      const room = bankLoanLimit() - S.bankLoan;
+      if (room <= 0) {
+        log(`🏦 借款失敗：已達銀行借款上限 ${fmt(bankLoanLimit())}。`, "loss");
+        renderAll();
+        return;
+      }
+      const actual = Math.min(amount, room);
+      S.cash += actual;
+      S.bankLoan += actual;
+      if (actual < amount) {
+        log(`🏦 銀行借出 ${fmt(actual)}（達上限，少於申請的 ${fmt(amount)}）。`, "loss");
+      } else {
+        log(`🏦 向銀行借款 <b>${fmt(actual)}</b>，月利率 ${(BANK_LOAN_RATE*100).toFixed(1)}%。`, "loss");
+      }
+      renderAll();
+    }
+
+    function repayBank(amount) {
+      if (!S || S.gameOver) return;
+      amount = Math.max(0, Math.floor(amount));
+      if (S.bankLoan <= 0) return;
+      const actual = Math.min(amount, S.bankLoan, S.cash);
+      if (actual <= 0) {
+        log(`🏦 還款失敗：現金不足，無法還 ${fmt(amount)}。`, "loss");
+        renderAll();
+        return;
+      }
+      S.cash -= actual;
+      S.bankLoan -= actual;
+      log(`✅ 銀行貸款還款 <b>${fmt(actual)}</b>，剩餘借款 ${fmt(S.bankLoan)}。`, "gain");
+      renderAll();
+    }
+
+    // 現金為負時，自動向銀行借款補足。回傳 true 代表銀行也借不出來（破產）
+    function autoCoverNegative() {
+      if (!S || S.cash >= 0) return false;
+      const need = -S.cash;
+      const room = bankLoanLimit() - S.bankLoan;
+      if (room <= 0) {
+        // 銀行借不出來了 → 破產
+        return true;
+      }
+      const actual = Math.min(need, room);
+      S.cash += actual;
+      S.bankLoan += actual;
+      log(`🏦 現金不足，自動向銀行借款 <b>${fmt(actual)}</b>（月利率 ${(BANK_LOAN_RATE*100).toFixed(1)}%）。`, "loss");
+      // 如果借完還是負（銀行借不夠），就破產
+      return S.cash < 0;
+    }
+
     // ---------- 還款 ----------
     function payoff(kind) {
       const map = {
@@ -1699,10 +1897,35 @@
       renderAll();
     }
 
+    // ---------- 通用確認對話框 ----------
+    function confirmDialog(message, onConfirm, opts) {
+      opts = opts || {};
+      $("confirm-title").textContent = opts.title || "確認";
+      $("confirm-message").textContent = message;
+      const yes = $("confirm-yes");
+      const no  = $("confirm-no");
+      yes.textContent = opts.confirmText || "確定";
+      no.textContent  = opts.cancelText  || "取消";
+      yes.onclick = () => { closeConfirm(); onConfirm && onConfirm(); };
+      no.onclick  = closeConfirm;
+      $("confirm-overlay").classList.add("show");
+    }
+    function closeConfirm() {
+      $("confirm-overlay").classList.remove("show");
+    }
+
     // ---------- 綁定 ----------
     // 擲骰子按鈕（btn-roll）由 renderBoard 動態建立並綁定 rollDice
     // 還清按鈕（btn-payoff-*）由 renderInfoModalContent 動態建立
-    $("btn-restart").onclick = showStartScreen;
+    $("btn-restart").onclick = () => {
+      // 遊戲尚未開始或已結束時，直接重新開始即可，不必再問
+      if (!S || S.gameOver) { showStartScreen(); return; }
+      confirmDialog("確定要重新開始?", showStartScreen, {
+        title: "重新開始",
+        confirmText: "確定",
+        cancelText: "取消",
+      });
+    };
     $("btn-show-income").onclick  = () => openInfoModal("income");
     $("btn-show-balance").onclick = () => openInfoModal("balance");
     $("btn-info-close").onclick   = closeInfoModal;
@@ -1710,9 +1933,15 @@
     $("info-overlay").addEventListener("click", (e) => {
       if (e.target.id === "info-overlay") closeInfoModal();
     });
-    // 按 ESC 也能關閉
+    $("confirm-overlay").addEventListener("click", (e) => {
+      if (e.target.id === "confirm-overlay") closeConfirm();
+    });
+    // 按 ESC：優先關閉確認框，再來才是資訊 modal
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && $("info-overlay").classList.contains("show")) {
+      if (e.key !== "Escape") return;
+      if ($("confirm-overlay").classList.contains("show")) {
+        closeConfirm();
+      } else if ($("info-overlay").classList.contains("show")) {
         closeInfoModal();
       }
     });
