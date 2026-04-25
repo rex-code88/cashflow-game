@@ -531,6 +531,97 @@
       margin-top: 8px;
     }
 
+    /* 股數選擇器（買股票用） */
+    .qty-picker {
+      margin: 10px 0 8px;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--soft);
+    }
+    .qty-picker.disabled { opacity: 0.55; }
+    .qty-picker .qty-row {
+      display: flex; align-items: center; gap: 10px;
+      flex-wrap: wrap;
+    }
+    .qty-picker input[type=range] {
+      flex: 1; min-width: 140px;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: var(--panel-2);
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+    .qty-picker input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      border: 2px solid #0b1124;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+    }
+    .qty-picker input[type=range]::-moz-range-thumb {
+      width: 18px; height: 18px;
+      border-radius: 50%;
+      background: var(--accent);
+      cursor: pointer;
+      border: 2px solid #0b1124;
+    }
+    .qty-picker input[type=number] {
+      width: 90px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 14px;
+      font-variant-numeric: tabular-nums;
+      font-family: inherit;
+      text-align: right;
+    }
+    .qty-picker input[type=number]:focus { outline: none; border-color: var(--accent); }
+    /* 隱藏 number input 在 chrome / firefox 的 spinner（可選） */
+    .qty-picker input[type=number]::-webkit-outer-spin-button,
+    .qty-picker input[type=number]::-webkit-inner-spin-button {
+      -webkit-appearance: none; margin: 0;
+    }
+    .qty-picker .qty-suffix { font-size: 13px; color: var(--muted); }
+    .qty-picker .qty-quick {
+      display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px;
+    }
+    .qty-picker .qty-quick button {
+      padding: 4px 10px;
+      font-size: 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--muted);
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .qty-picker .qty-quick button:hover:not(:disabled) {
+      color: var(--text); border-color: var(--accent);
+    }
+    .qty-picker .qty-quick button:disabled { opacity: .4; cursor: not-allowed; }
+    .qty-picker .qty-summary {
+      display: flex; justify-content: space-between; align-items: baseline;
+      gap: 10px; flex-wrap: wrap;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed var(--border);
+      font-size: 13px;
+    }
+    .qty-picker .qty-summary .label { color: var(--muted); }
+    .qty-picker .qty-summary b {
+      font-variant-numeric: tabular-nums; font-size: 16px;
+    }
+    .qty-picker .qty-summary .total-bad { color: var(--bad); }
+    .qty-picker .qty-summary .total-ok  { color: var(--good); }
+
     /* 確認對話框 */
     .confirm-overlay { z-index: 60; }
     .confirm-modal { max-width: 380px; text-align: center; }
@@ -1022,20 +1113,84 @@
       if (t < 0.45) {
         const base = pick(STOCK_DEALS);
         const price = rand(base.priceRange[0], base.priceRange[1]);
+        const max = Math.floor(S.cash / price);
+        // 預設先填 max（沒上限就是現金能買到的最多），讓玩家直接看到「最多可買多少」
+        const defQty = max <= 0 ? 0 : Math.min(max, 10);
+        const customBody = `
+          <div class="qty-picker${max <= 0 ? " disabled" : ""}">
+            <div class="qty-row">
+              <input type="range" id="stock-qty-range"
+                     min="0" max="${Math.max(1, max)}" value="${defQty}" step="1"
+                     ${max <= 0 ? "disabled" : ""} />
+              <input type="number" id="stock-qty-input"
+                     min="0" max="${Math.max(0, max)}" value="${defQty}" step="1"
+                     ${max <= 0 ? "disabled" : ""} />
+              <span class="qty-suffix">/ ${max} 股</span>
+            </div>
+            <div class="qty-quick">
+              <button type="button" data-qty-frac="0.25" ${max < 4 ? "disabled" : ""}>25%</button>
+              <button type="button" data-qty-frac="0.5"  ${max < 2 ? "disabled" : ""}>50%</button>
+              <button type="button" data-qty-frac="1"    ${max < 1 ? "disabled" : ""}>全部</button>
+              <button type="button" data-qty-frac="0">清除</button>
+            </div>
+            <div class="qty-summary">
+              <span><span class="label">總金額　</span><b id="stock-qty-total" class="${defQty>0?'total-ok':''}">${fmt(defQty * price)}</b></span>
+              <span><span class="label">月配息　</span><b id="stock-qty-div">${fmt(defQty * base.dividend)}</b></span>
+              <span><span class="label">餘額　</span><b id="stock-qty-rest">${fmt(S.cash - defQty * price)}</b></span>
+            </div>
+          </div>
+        `;
         return {
           kind: "deal",
           subkind: "stock",
           title: `股票機會：${base.name}（${base.ticker}）`,
           desc:
             `每股 ${fmt(price)}，配息 ${fmt(base.dividend)}/股/月。\n` +
-            `小提示：低價股波動大、賺價差；高息股穩定，是被動收入主力。`,
+            `小提示：拖曳滑桿或直接輸入股數，總金額不會超過你的現金。`,
           stats: [
             ["每股價格", fmt(price)],
             ["每股月配息", fmt(base.dividend)],
             ["你的現金", fmt(S.cash)],
-            ["最多可買", `${Math.floor(S.cash / price)} 股`],
+            ["最多可買", `${max} 股`],
           ],
-          actions: buildStockActions(base, price),
+          customBody,
+          setupCustom: () => bindStockBuyer(base, price, max),
+          actions: [
+            {
+              label: defQty > 0
+                ? `買進 ${defQty} 股（${fmt(defQty * price)}）`
+                : `買進 0 股`,
+              id: "btn-stock-buy",
+              disabled: defQty <= 0,
+              run: () => {
+                const inp = document.getElementById("stock-qty-input");
+                const qty = Math.max(0, Math.min(max, parseInt(inp?.value || "0", 10) || 0));
+                if (qty <= 0) { log(`略過 ${base.name}（買 0 股）。`); return; }
+                const cost = qty * price;
+                if (cost > S.cash) {
+                  log(`現金不足，無法買 ${qty} 股 ${base.name}。`, "loss");
+                  return;
+                }
+                S.cash -= cost;
+                const exist = S.stocks.find(s => s.ticker === base.ticker);
+                if (exist) {
+                  const totalShares = exist.shares + qty;
+                  const totalCost   = exist.avgCost * exist.shares + price * qty;
+                  exist.avgCost = totalCost / totalShares;
+                  exist.shares  = totalShares;
+                  exist.price   = price; // 更新為最新市價
+                } else {
+                  S.stocks.push({
+                    ticker: base.ticker, name: base.name,
+                    shares: qty, price, avgCost: price,
+                    dividend: base.dividend,
+                  });
+                }
+                log(`📈 買進 <b>${base.name}</b> ${qty} 股 × ${fmt(price)}＝${fmt(cost)}。`, "gain");
+              },
+            },
+            { label: "略過", run: () => log(`略過 ${base.name}。`) },
+          ],
         };
       } else if (t < 0.85) {
         const base = pick(REAL_ESTATE_DEALS);
@@ -1110,37 +1265,55 @@
       }
     }
 
-    function buildStockActions(base, price) {
-      const max = Math.floor(S.cash / price);
-      const tens = Math.min(10, max);
-      const fifties = Math.min(50, max);
-      const acts = [];
-      [tens, fifties, max].filter((v, i, a) => v > 0 && a.indexOf(v) === i).forEach(qty => {
-        acts.push({
-          label: `買 ${qty} 股（${fmt(qty * price)}）`,
-          disabled: qty < 1 || S.cash < qty * price,
-          run: () => {
-            S.cash -= qty * price;
-            const exist = S.stocks.find(s => s.ticker === base.ticker);
-            if (exist) {
-              const totalShares = exist.shares + qty;
-              const totalCost = exist.avgCost * exist.shares + price * qty;
-              exist.avgCost = totalCost / totalShares;
-              exist.shares = totalShares;
-              exist.price = price; // 更新為最新市價
-            } else {
-              S.stocks.push({
-                ticker: base.ticker, name: base.name,
-                shares: qty, price, avgCost: price,
-                dividend: base.dividend,
-              });
-            }
-            log(`📈 買進 <b>${base.name}</b> ${qty} 股，每股 ${fmt(price)}。`, "gain");
-          },
-        });
+    // 拖曳式買股：把 slider / input / 快捷按鈕 / 即時試算 / 買進按鈕 連動起來
+    // 上限會同時套用「現金能負擔的最大股數」與「對話一開始決定的 max」，避免超過。
+    function bindStockBuyer(base, price, max) {
+      const range = document.getElementById("stock-qty-range");
+      const input = document.getElementById("stock-qty-input");
+      const total = document.getElementById("stock-qty-total");
+      const divEl = document.getElementById("stock-qty-div");
+      const rest  = document.getElementById("stock-qty-rest");
+      const buy   = document.getElementById("btn-stock-buy");
+      if (!range || !input || !total) return;
+
+      // 即時上限：現金可能因為其他原因變動，再保險夾一次
+      const realMax = Math.max(0, Math.min(max, Math.floor(S.cash / price)));
+
+      function setQty(q) {
+        q = parseInt(q, 10);
+        if (!Number.isFinite(q) || q < 0) q = 0;
+        if (q > realMax) q = realMax;
+        range.value = String(q);
+        input.value = String(q);
+        const cost = q * price;
+        total.textContent = fmt(cost);
+        total.classList.toggle("total-bad", cost > S.cash);
+        total.classList.toggle("total-ok",  q > 0 && cost <= S.cash);
+        if (divEl) divEl.textContent = fmt(q * base.dividend);
+        if (rest)  rest.textContent  = fmt(S.cash - cost);
+        if (buy) {
+          buy.disabled = q <= 0 || cost > S.cash;
+          buy.textContent = q > 0
+            ? `買進 ${q} 股（${fmt(cost)}）`
+            : `買進 0 股`;
+        }
+      }
+
+      range.oninput = () => setQty(range.value);
+      input.oninput = () => setQty(input.value);
+      // 防止輸入框被貼上非數字後留下 NaN
+      input.onblur  = () => setQty(input.value);
+
+      // 快捷按鈕：25% / 50% / 全部 / 清除
+      document.querySelectorAll(".qty-picker .qty-quick button").forEach(btn => {
+        btn.onclick = () => {
+          const frac = parseFloat(btn.dataset.qtyFrac || "0");
+          const q = frac >= 1 ? realMax : Math.floor(realMax * frac);
+          setQty(q);
+        };
       });
-      acts.push({ label: "略過", run: () => log(`略過 ${base.name}。`) });
-      return acts;
+
+      setQty(range.value);
     }
 
     function makeDoodadEvent() {
@@ -1753,6 +1926,7 @@
           ? `<div class="stats">${e.stats.map(([k, v]) =>
               `<span class="label">${k}</span><span class="v">${v}</span>`).join("")}</div>`
           : "") +
+        (e.customBody ? `<div class="event-custom">${e.customBody}</div>` : "") +
         `<div class="actions-row" id="event-actions"></div>` +
         `</div>`;
       area.innerHTML = html;
@@ -1762,6 +1936,7 @@
         b.className = "btn" + (idx === e.actions.length - 1 ? " ghost" : "");
         b.textContent = a.label;
         if (a.disabled) b.disabled = true;
+        if (a.id) b.id = a.id;
         b.onclick = () => {
           a.run && a.run();
           currentEvent = null;
@@ -1769,6 +1944,8 @@
         };
         actsEl.appendChild(b);
       });
+      // customBody 可能需要綁定 slider/input 等互動
+      if (typeof e.setupCustom === "function") e.setupCustom();
     }
 
     function kindLabel(k) {
