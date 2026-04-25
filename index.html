@@ -79,9 +79,24 @@
       background: var(--soft);
       border: 1px solid var(--border);
       font-size: 13px;
+      color: var(--text);
+      font-family: inherit;
     }
     .pill .label { color: var(--muted); }
     .pill b { font-variant-numeric: tabular-nums; }
+    /* 可點擊的 pill 按鈕：用來打開損益表 / 資產負債表 */
+    button.pill {
+      cursor: pointer;
+      transition: border-color 120ms ease, background 120ms ease, transform 120ms ease;
+    }
+    button.pill:hover { border-color: var(--accent); background: rgba(34,211,238,0.08); transform: translateY(-1px); }
+    button.pill:active { transform: translateY(0); }
+    button.pill.primary {
+      border-color: rgba(34, 211, 238, 0.45);
+      background: rgba(34, 211, 238, 0.12);
+    }
+    .pill.cf-pos { border-color: rgba(52,211,153,0.45); background: rgba(52,211,153,0.12); }
+    .pill.cf-neg { border-color: rgba(244,63,94,0.45); background: rgba(244,63,94,0.12); }
 
     .grid {
       display: grid;
@@ -284,7 +299,25 @@
       width: 100%;
       padding: 22px;
       box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+      max-height: 90vh;
+      overflow: auto;
     }
+    /* 損益表 / 資產負債的 modal：寬一點、有 header */
+    .info-modal { max-width: 640px; }
+    .modal-header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 12px;
+    }
+    .modal-header h2 { margin: 0; font-size: 20px; }
+    .modal-close {
+      appearance: none; border: 1px solid var(--border);
+      background: var(--soft); color: var(--text);
+      width: 36px; height: 36px; border-radius: 50%;
+      cursor: pointer; font-size: 18px; line-height: 1;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .modal-close:hover { border-color: var(--accent); }
     .modal h2 {
       margin: 0 0 6px;
       font-size: 22px;
@@ -533,86 +566,22 @@
         <span class="pill"><span class="label">月份</span><b id="t-month">1</b></span>
         <span class="pill"><span class="label">現金</span><b id="t-cash">$0</b></span>
         <span class="pill"><span class="label">小孩</span><b id="t-kids">0</b></span>
+        <span class="pill" id="t-cf"><span class="label">月現金流</span><b>$0</b></span>
+        <span class="pill" id="t-passive"><span class="label">被動 / 支出</span><b>0%</b></span>
+        <button class="pill primary" id="btn-show-income" type="button" title="查看完整損益表">📊 損益表</button>
+        <button class="pill primary" id="btn-show-balance" type="button" title="查看資產與負債">💰 資產負債</button>
       </div>
     </div>
 
-    <!-- 人生地圖（橫跨兩欄） -->
-    <div class="card board-card">
-      <h2>人生地圖 <span class="badge" id="board-badge">擲骰子前進</span></h2>
-      <div class="board" id="board"></div>
-    </div>
+    <div class="layout">
+      <!-- 1. 人生地圖 + 本回合事件（並排，主視覺焦點） -->
+      <div class="grid grid-board">
+        <div class="card board-card">
+          <h2>人生地圖 <span class="badge" id="board-badge">擲骰子前進</span></h2>
+          <div class="board" id="board"></div>
+        </div>
 
-    <div class="grid">
-      <!-- 左欄：收入 / 支出 -->
-      <div>
         <div class="card">
-          <h2>損益表 <span class="badge" id="cf-badge">月現金流：$0</span></h2>
-          <table>
-            <tr><td class="muted">薪資（主動收入）</td><td class="r" id="r-salary">$0</td></tr>
-            <tr><td class="muted">利息／配息</td><td class="r" id="r-interest">$0</td></tr>
-            <tr><td class="muted">租金收入</td><td class="r" id="r-rent">$0</td></tr>
-            <tr><td class="muted">小生意收入</td><td class="r" id="r-biz">$0</td></tr>
-            <tr class="sep total"><td>總收入</td><td class="r" id="r-income">$0</td></tr>
-
-            <tr class="sep"><td class="muted">稅金</td><td class="r" id="e-tax">$0</td></tr>
-            <tr><td class="muted">房貸支付</td><td class="r" id="e-mortgage">$0</td></tr>
-            <tr><td class="muted">車貸支付</td><td class="r" id="e-car">$0</td></tr>
-            <tr><td class="muted">學貸支付</td><td class="r" id="e-edu">$0</td></tr>
-            <tr><td class="muted">信用卡</td><td class="r" id="e-cc">$0</td></tr>
-            <tr><td class="muted">其他生活支出</td><td class="r" id="e-other">$0</td></tr>
-            <tr><td class="muted">小孩支出</td><td class="r" id="e-kids">$0</td></tr>
-            <tr><td class="muted">投資房貸支付</td><td class="r" id="e-rein">$0</td></tr>
-            <tr class="total"><td>總支出</td><td class="r" id="r-expense">$0</td></tr>
-
-            <tr class="sep total"><td>每月現金流</td><td class="r" id="r-cashflow">$0</td></tr>
-          </table>
-
-          <div class="tip">
-            <b>被動收入</b> = 利息 + 租金 + 小生意 = <b id="r-passive">$0</b>。
-            <br/>當被動收入 ≥ 總支出，你就<b>不再需要靠工作賺錢</b>，遊戲勝利！
-          </div>
-
-          <div class="progress" title="被動收入 / 總支出">
-            <div class="fill" id="r-progress-fill"></div>
-            <div class="label" id="r-progress-label">0%</div>
-          </div>
-        </div>
-
-        <div class="card" style="margin-top:16px;">
-          <h2>歷史紀錄</h2>
-          <div class="log" id="log"></div>
-        </div>
-      </div>
-
-      <!-- 右欄：資產負債 + 機會 -->
-      <div>
-        <div class="card">
-          <h2>資產與負債</h2>
-          <table>
-            <tr><td class="muted">現金</td><td class="r" id="a-cash">$0</td></tr>
-            <tr><td class="muted">股票市值</td><td class="r" id="a-stocks">$0</td></tr>
-            <tr><td class="muted">房地產（成本）</td><td class="r" id="a-house">$0</td></tr>
-            <tr><td class="muted">小生意（成本）</td><td class="r" id="a-biz">$0</td></tr>
-            <tr class="total"><td>總資產</td><td class="r" id="a-total">$0</td></tr>
-
-            <tr class="sep"><td class="muted">房貸</td><td class="r" id="l-home">$0</td></tr>
-            <tr><td class="muted">車貸</td><td class="r" id="l-car">$0</td></tr>
-            <tr><td class="muted">學貸</td><td class="r" id="l-edu">$0</td></tr>
-            <tr><td class="muted">信用卡</td><td class="r" id="l-cc">$0</td></tr>
-            <tr><td class="muted">投資房貸</td><td class="r" id="l-rein">$0</td></tr>
-            <tr class="total"><td>總負債</td><td class="r" id="l-total">$0</td></tr>
-
-            <tr class="sep total"><td>淨值</td><td class="r" id="net-worth">$0</td></tr>
-          </table>
-
-          <div class="actions-row">
-            <button class="btn ghost small" id="btn-payoff-cc" title="一次清掉信用卡，需現金">還清信用卡</button>
-            <button class="btn ghost small" id="btn-payoff-car" title="一次清掉車貸，需現金">還清車貸</button>
-            <button class="btn ghost small" id="btn-payoff-edu" title="一次清掉學貸，需現金">還清學貸</button>
-          </div>
-        </div>
-
-        <div class="card" style="margin-top:16px;">
           <h2>本回合事件 <span class="badge" id="event-badge">—</span></h2>
           <div id="event-area">
             <div class="muted" style="font-size:13px;">點擊地圖中央「🎲 擲骰子」開始你的人生旅程。</div>
@@ -621,14 +590,33 @@
             <button class="btn ghost" id="btn-restart">重新開始</button>
           </div>
         </div>
+      </div>
 
-        <div class="card" style="margin-top:16px;">
+      <!-- 2. 我的持有 + 歷史紀錄（並排） -->
+      <div class="grid">
+        <div class="card">
           <h2>我的持有 <span class="badge" id="hold-badge">0 項</span></h2>
           <div class="holdings" id="holdings">
             <div class="muted" style="font-size:13px;">尚未持有任何資產。買進股票、房地產、小生意都會在此顯示。</div>
           </div>
         </div>
+
+        <div class="card">
+          <h2>歷史紀錄</h2>
+          <div class="log" id="log"></div>
+        </div>
       </div>
+    </div>
+  </div>
+
+  <!-- 損益表 / 資產負債 modal（按 topbar 按鈕才出現） -->
+  <div class="overlay" id="info-overlay">
+    <div class="modal info-modal">
+      <div class="modal-header">
+        <h2 id="info-title">—</h2>
+        <button class="modal-close" id="btn-info-close" type="button" title="關閉">✕</button>
+      </div>
+      <div id="info-body"></div>
     </div>
   </div>
 
@@ -1273,84 +1261,162 @@
       overlay.classList.add("show");
     }
 
+    // 計算「顯示用」總支出（含投資房貸）
+    function totalExpenseShown(t) {
+      return S.tax + S.homePay + S.carPay + S.eduPay + S.ccPay
+           + S.otherExpense + (S.kids * S.kidExpense) + t.housesPay;
+    }
+
     // ---------- 渲染 ----------
     function renderAll() {
       if (!S) return;
       const t = computeMonthly();
-      const a = totals();
-      // top
+      // top: 基本資訊
       $("t-job").textContent = S.prof.name;
       $("t-month").textContent = S.month;
       $("t-cash").textContent = fmt(S.cash);
       $("t-kids").textContent = S.kids;
 
-      // 損益表
-      $("r-salary").textContent = fmt(S.salary);
-      $("r-interest").textContent = fmt(t.dividends);
-      $("r-rent").textContent = fmt(t.rentGross);
-      $("r-biz").textContent = fmt(t.bizCF);
-      $("r-income").textContent = fmt(t.income);
+      // top: 月現金流 pill（紅綠變色）
+      const expense  = totalExpenseShown(t);
+      const grossInc = S.salary + t.dividends + t.rentGross + t.bizCF;
+      const cf       = grossInc - expense;
+      const cfPill   = $("t-cf");
+      cfPill.querySelector("b").textContent = fmt(cf);
+      cfPill.classList.toggle("cf-pos", cf >= 0);
+      cfPill.classList.toggle("cf-neg", cf < 0);
 
-      $("e-tax").textContent = fmt(S.tax);
-      $("e-mortgage").textContent = fmt(S.homePay);
-      $("e-car").textContent = fmt(S.carPay);
-      $("e-edu").textContent = fmt(S.eduPay);
-      $("e-cc").textContent = fmt(S.ccPay);
-      $("e-other").textContent = fmt(S.otherExpense);
-      $("e-kids").textContent = fmt(S.kids * S.kidExpense);
-      $("e-rein").textContent = fmt(t.housesPay);
-
-      const totalExpenseShown = S.tax + S.homePay + S.carPay + S.eduPay + S.ccPay + S.otherExpense + (S.kids * S.kidExpense) + t.housesPay;
-      $("r-expense").textContent = fmt(totalExpenseShown);
-      const grossIncomeShown = S.salary + t.dividends + t.rentGross + t.bizCF;
-      const cf = grossIncomeShown - totalExpenseShown;
-      $("r-cashflow").textContent = fmt(cf);
-      $("r-cashflow").className = "r " + (cf >= 0 ? "good" : "bad");
-
-      $("cf-badge").textContent = `月現金流：${fmt(cf)}`;
-      $("cf-badge").style.color = cf >= 0 ? "var(--good)" : "var(--bad)";
-
+      // top: 被動 / 支出 進度 pill
       const passiveShown = t.dividends + t.rentNet + t.bizCF;
-      $("r-passive").textContent = fmt(passiveShown);
+      const goal = t.expense;
+      const pct  = goal > 0 ? Math.min(100, Math.round((passiveShown / goal) * 100)) : 100;
+      $("t-passive").querySelector("b").textContent = `${pct}%`;
 
-      const goal = t.expense; // 用「不含投資房貸」的版本作為勝利門檻
-      const pct = goal > 0 ? Math.min(100, Math.round((passiveShown / goal) * 100)) : 100;
-      $("r-progress-fill").style.width = pct + "%";
-      $("r-progress-label").textContent = `被動收入 / 支出：${pct}%`;
-
-      // 資產負債
-      $("a-cash").textContent = fmt(S.cash);
-      $("a-stocks").textContent = fmt(a.stocksValue);
-      $("a-house").textContent = fmt(a.housesCost);
-      $("a-biz").textContent = fmt(a.bizCost);
-      $("a-total").textContent = fmt(a.assetsTotal);
-
-      $("l-home").textContent = fmt(S.homeMortgage);
-      $("l-car").textContent = fmt(S.carLoan);
-      $("l-edu").textContent = fmt(S.eduLoan);
-      $("l-cc").textContent = fmt(S.ccLoan);
-      $("l-rein").textContent = fmt(a.housesMortg);
-      $("l-total").textContent = fmt(a.liabilitiesTotal);
-
-      $("net-worth").textContent = fmt(a.netWorth);
-      $("net-worth").className = "r " + (a.netWorth >= 0 ? "good" : "bad");
-
-      // 還款按鈕
-      $("btn-payoff-cc").disabled  = S.ccLoan === 0  || S.cash < S.ccLoan;
-      $("btn-payoff-car").disabled = S.carLoan === 0 || S.cash < S.carLoan;
-      $("btn-payoff-edu").disabled = S.eduLoan === 0 || S.cash < S.eduLoan;
-      $("btn-payoff-cc").textContent  = S.ccLoan  ? `還清信用卡 (${fmt(S.ccLoan)})`  : "無信用卡";
-      $("btn-payoff-car").textContent = S.carLoan ? `還清車貸 (${fmt(S.carLoan)})`   : "無車貸";
-      $("btn-payoff-edu").textContent = S.eduLoan ? `還清學貸 (${fmt(S.eduLoan)})`   : "無學貸";
-
-      // 地圖
+      // 主畫面區塊
       renderBoard();
-      // 持有
       renderHoldings();
-      // 事件
       renderEvent();
-      // log
       renderLog();
+
+      // 若 modal 正在顯示則同步刷新
+      if ($("info-overlay").classList.contains("show")) {
+        renderInfoModalContent();
+      }
+    }
+
+    // ---------- 資訊 modal（損益表 / 資產負債） ----------
+    let currentInfoKind = null;
+
+    function openInfoModal(kind) {
+      if (!S) return;
+      currentInfoKind = kind;
+      renderInfoModalContent();
+      $("info-overlay").classList.add("show");
+    }
+
+    function closeInfoModal() {
+      currentInfoKind = null;
+      $("info-overlay").classList.remove("show");
+    }
+
+    function renderInfoModalContent() {
+      if (!S || !currentInfoKind) return;
+      const t = computeMonthly();
+      const a = totals();
+      const body = $("info-body");
+
+      if (currentInfoKind === "income") {
+        const expense    = totalExpenseShown(t);
+        const grossInc   = S.salary + t.dividends + t.rentGross + t.bizCF;
+        const cf         = grossInc - expense;
+        const passive    = t.dividends + t.rentNet + t.bizCF;
+        const goalExpense = t.expense;
+        const pct        = goalExpense > 0 ? Math.min(100, Math.round((passive / goalExpense) * 100)) : 100;
+
+        $("info-title").innerHTML =
+          `📊 損益表 ` +
+          `<span class="badge" style="color:${cf>=0?'var(--good)':'var(--bad)'}">月現金流：${fmt(cf)}</span>`;
+
+        body.innerHTML = `
+          <table>
+            <tr><td class="muted">薪資（主動收入）</td><td class="r">${fmt(S.salary)}</td></tr>
+            <tr><td class="muted">利息／配息</td><td class="r">${fmt(t.dividends)}</td></tr>
+            <tr><td class="muted">租金收入</td><td class="r">${fmt(t.rentGross)}</td></tr>
+            <tr><td class="muted">小生意收入</td><td class="r">${fmt(t.bizCF)}</td></tr>
+            <tr class="sep total"><td>總收入</td><td class="r">${fmt(t.income)}</td></tr>
+
+            <tr class="sep"><td class="muted">稅金</td><td class="r">${fmt(S.tax)}</td></tr>
+            <tr><td class="muted">房貸支付</td><td class="r">${fmt(S.homePay)}</td></tr>
+            <tr><td class="muted">車貸支付</td><td class="r">${fmt(S.carPay)}</td></tr>
+            <tr><td class="muted">學貸支付</td><td class="r">${fmt(S.eduPay)}</td></tr>
+            <tr><td class="muted">信用卡</td><td class="r">${fmt(S.ccPay)}</td></tr>
+            <tr><td class="muted">其他生活支出</td><td class="r">${fmt(S.otherExpense)}</td></tr>
+            <tr><td class="muted">小孩支出</td><td class="r">${fmt(S.kids * S.kidExpense)}</td></tr>
+            <tr><td class="muted">投資房貸支付</td><td class="r">${fmt(t.housesPay)}</td></tr>
+            <tr class="total"><td>總支出</td><td class="r">${fmt(expense)}</td></tr>
+
+            <tr class="sep total"><td>每月現金流</td><td class="r ${cf>=0?'good':'bad'}">${fmt(cf)}</td></tr>
+          </table>
+
+          <div class="tip">
+            <b>被動收入</b> = 利息 + 租金 + 小生意 = <b>${fmt(passive)}</b>。
+            當被動收入 ≥ 總支出，你就<b>不再需要靠工作賺錢</b>，遊戲勝利！
+          </div>
+
+          <div class="progress" title="被動收入 / 總支出">
+            <div class="fill" style="width:${pct}%"></div>
+            <div class="label">被動收入 / 支出：${pct}%</div>
+          </div>
+        `;
+      } else if (currentInfoKind === "balance") {
+        $("info-title").innerHTML =
+          `💰 資產與負債 ` +
+          `<span class="badge" style="color:${a.netWorth>=0?'var(--good)':'var(--bad)'}">淨值：${fmt(a.netWorth)}</span>`;
+
+        body.innerHTML = `
+          <table>
+            <tr><td class="muted">現金</td><td class="r">${fmt(S.cash)}</td></tr>
+            <tr><td class="muted">股票市值</td><td class="r">${fmt(a.stocksValue)}</td></tr>
+            <tr><td class="muted">房地產（成本）</td><td class="r">${fmt(a.housesCost)}</td></tr>
+            <tr><td class="muted">小生意（成本）</td><td class="r">${fmt(a.bizCost)}</td></tr>
+            <tr class="total"><td>總資產</td><td class="r">${fmt(a.assetsTotal)}</td></tr>
+
+            <tr class="sep"><td class="muted">房貸</td><td class="r">${fmt(S.homeMortgage)}</td></tr>
+            <tr><td class="muted">車貸</td><td class="r">${fmt(S.carLoan)}</td></tr>
+            <tr><td class="muted">學貸</td><td class="r">${fmt(S.eduLoan)}</td></tr>
+            <tr><td class="muted">信用卡</td><td class="r">${fmt(S.ccLoan)}</td></tr>
+            <tr><td class="muted">投資房貸</td><td class="r">${fmt(a.housesMortg)}</td></tr>
+            <tr class="total"><td>總負債</td><td class="r">${fmt(a.liabilitiesTotal)}</td></tr>
+
+            <tr class="sep total"><td>淨值</td><td class="r ${a.netWorth>=0?'good':'bad'}">${fmt(a.netWorth)}</td></tr>
+          </table>
+
+          <div class="tip">
+            <b>提示</b>：用現金一次還清高利率負債（如信用卡），可以立刻減少每月支出，
+            讓被動收入更快超過總支出。
+          </div>
+
+          <div class="actions-row" id="info-payoff-actions"></div>
+        `;
+
+        // 動態建立還清按鈕
+        const acts = $("info-payoff-actions");
+        const payoffBtns = [
+          { kind: "cc",  label: "信用卡", bal: S.ccLoan,  pay: S.ccPay },
+          { kind: "car", label: "車貸",   bal: S.carLoan, pay: S.carPay },
+          { kind: "edu", label: "學貸",   bal: S.eduLoan, pay: S.eduPay },
+        ];
+        payoffBtns.forEach(p => {
+          const btn = document.createElement("button");
+          btn.className = "btn ghost small";
+          btn.disabled = p.bal <= 0 || S.cash < p.bal;
+          btn.textContent = p.bal > 0
+            ? `還清${p.label} (${fmt(p.bal)})`
+            : `無${p.label}`;
+          btn.onclick = () => payoff(p.kind); // 內含 renderAll，會回頭刷新此 modal
+          acts.appendChild(btn);
+        });
+      }
     }
 
     function renderBoard() {
@@ -1635,10 +1701,21 @@
 
     // ---------- 綁定 ----------
     // 擲骰子按鈕（btn-roll）由 renderBoard 動態建立並綁定 rollDice
+    // 還清按鈕（btn-payoff-*）由 renderInfoModalContent 動態建立
     $("btn-restart").onclick = showStartScreen;
-    $("btn-payoff-cc").onclick = () => payoff("cc");
-    $("btn-payoff-car").onclick = () => payoff("car");
-    $("btn-payoff-edu").onclick = () => payoff("edu");
+    $("btn-show-income").onclick  = () => openInfoModal("income");
+    $("btn-show-balance").onclick = () => openInfoModal("balance");
+    $("btn-info-close").onclick   = closeInfoModal;
+    // 點 modal 外的暗色區域也能關閉
+    $("info-overlay").addEventListener("click", (e) => {
+      if (e.target.id === "info-overlay") closeInfoModal();
+    });
+    // 按 ESC 也能關閉
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && $("info-overlay").classList.contains("show")) {
+        closeInfoModal();
+      }
+    });
 
     // 初始：先把空白地圖畫出來，再顯示開始畫面
     renderBoard();
