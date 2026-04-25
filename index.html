@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>現金流小遊戲 · 學會被動收入</title>
+  <style>
+    :root {
+      --bg-1: #0f172a;
+      --bg-2: #1e293b;
+      --panel: rgba(15, 23, 42, 0.6);
+      --panel-2: rgba(30, 41, 59, 0.6);
+      --border: rgba(255, 255, 255, 0.08);
+      --accent: #22d3ee;
+      --accent-2: #a78bfa;
+      --good: #34d399;
+      --warn: #fbbf24;
+      --bad: #f43f5e;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --soft: rgba(255, 255, 255, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; min-height: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC",
+        "Microsoft JhengHei", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(1200px 800px at 20% -10%, #1e3a8a 0%, transparent 60%),
+        radial-gradient(900px 700px at 110% 110%, #4c1d95 0%, transparent 55%),
+        linear-gradient(180deg, var(--bg-1), var(--bg-2));
+      min-height: 100vh;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .app {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand .dot {
+      width: 14px; height: 14px; border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 0 16px var(--accent);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 20px;
+      letter-spacing: 0.5px;
+    }
+    .brand .sub {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .topbar-stats {
+      display: flex; gap: 8px; flex-wrap: wrap;
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 14px; border-radius: 999px;
+      background: var(--soft);
+      border: 1px solid var(--border);
+      font-size: 13px;
+    }
+    .pill .label { color: var(--muted); }
+    .pill b { font-variant-numeric: tabular-nums; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+    }
+    .card h2 {
+      margin: 0 0 10px;
+      font-size: 15px;
+      letter-spacing: 0.4px;
+      color: var(--muted);
+      text-transform: uppercase;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .card h2 .badge {
+      font-size: 11px; color: var(--text);
+      padding: 2px 8px; border-radius: 999px;
+      background: rgba(34, 211, 238, 0.15);
+      border: 1px solid rgba(34, 211, 238, 0.3);
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    table td { padding: 6px 0; vertical-align: top; }
+    table td.r { text-align: right; font-variant-numeric: tabular-nums; }
+    table tr.sep td {
+      border-top: 1px dashed var(--border);
+      padding-top: 8px; padding-bottom: 4px;
+    }
+    table tr.total td {
+      font-weight: 700;
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+    }
+    .muted { color: var(--muted); }
+    .good { color: var(--good); }
+    .bad { color: var(--bad); }
+    .warn { color: var(--warn); }
+
+    .holdings {
+      max-height: 220px; overflow: auto;
+      padding-right: 4px;
+    }
+    .holdings::-webkit-scrollbar { width: 6px; }
+    .holdings::-webkit-scrollbar-thumb { background: var(--soft); border-radius: 6px; }
+
+    .hold-item {
+      display: flex; justify-content: space-between; gap: 8px;
+      padding: 8px 10px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 6px;
+      font-size: 13px;
+    }
+    .hold-item .meta { color: var(--muted); font-size: 11px; margin-top: 2px; }
+    .hold-item .actions { display: flex; gap: 4px; align-items: center; }
+
+    .btn {
+      appearance: none; border: none; cursor: pointer;
+      padding: 9px 16px; border-radius: 10px;
+      font-weight: 600; font-size: 14px;
+      color: #0b1224;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: 0 8px 24px rgba(34, 211, 238, 0.25);
+      transition: transform 120ms ease, box-shadow 120ms ease, opacity 120ms ease;
+    }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 12px 28px rgba(167, 139, 250, 0.3); }
+    .btn:active:not(:disabled) { transform: translateY(0); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn.ghost {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: none;
+    }
+    .btn.small { padding: 6px 10px; font-size: 12px; }
+    .btn.bad {
+      background: linear-gradient(135deg, #f43f5e, #b91c1c);
+      box-shadow: 0 8px 24px rgba(244, 63, 94, 0.25);
+      color: white;
+    }
+
+    .actions-row {
+      display: flex; gap: 8px; flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    .event {
+      background: linear-gradient(180deg, rgba(34, 211, 238, 0.1), rgba(167, 139, 250, 0.06));
+      border: 1px solid rgba(34, 211, 238, 0.25);
+      border-radius: 14px;
+      padding: 14px;
+      margin-top: 8px;
+    }
+    .event .kind {
+      font-size: 12px;
+      color: var(--accent);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    .event .title {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    .event .desc {
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 10px;
+      white-space: pre-line;
+    }
+    .event .stats {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px 14px;
+      font-size: 13px;
+      margin-bottom: 12px;
+    }
+    .event .stats span.label { color: var(--muted); }
+    .event .stats span.v { text-align: right; font-variant-numeric: tabular-nums; }
+
+    .event.kind-doodad   { border-color: rgba(251, 191, 36, 0.35); background: linear-gradient(180deg, rgba(251,191,36,0.10), rgba(244,63,94,0.05)); }
+    .event.kind-doodad .kind { color: var(--warn); }
+    .event.kind-market   { border-color: rgba(167, 139, 250, 0.35); }
+    .event.kind-market .kind { color: var(--accent-2); }
+    .event.kind-life     { border-color: rgba(244, 63, 94, 0.35); background: linear-gradient(180deg, rgba(244,63,94,0.10), rgba(167,139,250,0.05)); }
+    .event.kind-life .kind { color: var(--bad); }
+    .event.kind-deal     { border-color: rgba(52, 211, 153, 0.35); background: linear-gradient(180deg, rgba(52,211,153,0.10), rgba(34,211,238,0.05)); }
+    .event.kind-deal .kind { color: var(--good); }
+
+    .log {
+      max-height: 160px;
+      overflow: auto;
+      background: var(--panel-2);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .log .row { padding: 2px 0; border-bottom: 1px dashed rgba(255,255,255,0.04); }
+    .log .row:last-child { border-bottom: none; }
+    .log b { color: var(--text); font-weight: 600; }
+    .log .gain { color: var(--good); }
+    .log .loss { color: var(--bad); }
+
+    .progress {
+      margin-top: 10px;
+      background: var(--soft);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      height: 14px;
+      overflow: hidden;
+      position: relative;
+    }
+    .progress > .fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      width: 0%;
+      transition: width 400ms ease;
+    }
+    .progress > .label {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; color: var(--text); font-weight: 600;
+    }
+
+    /* Modal / overlay */
+    .overlay {
+      position: fixed; inset: 0;
+      background: rgba(2, 6, 23, 0.7);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: flex; align-items: center; justify-content: center;
+      padding: 20px;
+      opacity: 0; pointer-events: none;
+      transition: opacity 200ms ease;
+      z-index: 50;
+    }
+    .overlay.show { opacity: 1; pointer-events: auto; }
+    .modal {
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      max-width: 560px;
+      width: 100%;
+      padding: 22px;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+    }
+    .modal h2 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .modal p { color: var(--muted); font-size: 14px; margin: 0 0 12px; line-height: 1.5; }
+
+    .professions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+      margin: 14px 0;
+    }
+    .prof {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      border-radius: 12px;
+      padding: 12px;
+      transition: border-color 120ms ease, transform 120ms ease;
+    }
+    .prof:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .prof .name { font-weight: 700; margin-bottom: 4px; }
+    .prof .row { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+
+    .tip {
+      margin-top: 12px;
+      padding: 10px 12px;
+      background: rgba(34, 211, 238, 0.08);
+      border: 1px solid rgba(34, 211, 238, 0.25);
+      border-radius: 10px;
+      font-size: 12px;
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .tip b { color: var(--accent); }
+
+    .end-stats {
+      background: var(--panel-2);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin: 8px 0 14px;
+      font-size: 14px;
+    }
+    .end-stats .row {
+      display: flex; justify-content: space-between;
+      padding: 4px 0;
+    }
+    .end-stats .row b { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">
+        <span class="dot"></span>
+        <div>
+          <h1>現金流小遊戲</h1>
+          <div class="sub">學會被動收入，跳出老鼠賽跑</div>
+        </div>
+      </div>
+      <div class="topbar-stats">
+        <span class="pill"><span class="label">職業</span><b id="t-job">—</b></span>
+        <span class="pill"><span class="label">月份</span><b id="t-month">1</b></span>
+        <span class="pill"><span class="label">現金</span><b id="t-cash">$0</b></span>
+        <span class="pill"><span class="label">小孩</span><b id="t-kids">0</b></span>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- 左欄：收入 / 支出 -->
+      <div>
+        <div class="card">
+          <h2>損益表 <span class="badge" id="cf-badge">月現金流：$0</span></h2>
+          <table>
+            <tr><td class="muted">薪資（主動收入）</td><td class="r" id="r-salary">$0</td></tr>
+            <tr><td class="muted">利息／配息</td><td class="r" id="r-interest">$0</td></tr>
+            <tr><td class="muted">租金收入</td><td class="r" id="r-rent">$0</td></tr>
+            <tr><td class="muted">小生意收入</td><td class="r" id="r-biz">$0</td></tr>
+            <tr class="sep total"><td>總收入</td><td class="r" id="r-income">$0</td></tr>
+
+            <tr class="sep"><td class="muted">稅金</td><td class="r" id="e-tax">$0</td></tr>
+            <tr><td class="muted">房貸支付</td><td class="r" id="e-mortgage">$0</td></tr>
+            <tr><td class="muted">車貸支付</td><td class="r" id="e-car">$0</td></tr>
+            <tr><td class="muted">學貸支付</td><td class="r" id="e-edu">$0</td></tr>
+            <tr><td class="muted">信用卡</td><td class="r" id="e-cc">$0</td></tr>
+            <tr><td class="muted">其他生活支出</td><td class="r" id="e-other">$0</td></tr>
+            <tr><td class="muted">小孩支出</td><td class="r" id="e-kids">$0</td></tr>
+            <tr><td class="muted">投資房貸支付</td><td class="r" id="e-rein">$0</td></tr>
+            <tr class="total"><td>總支出</td><td class="r" id="r-expense">$0</td></tr>
+
+            <tr class="sep total"><td>每月現金流</td><td class="r" id="r-cashflow">$0</td></tr>
+          </table>
+
+          <div class="tip">
+            <b>被動收入</b> = 利息 + 租金 + 小生意 = <b id="r-passive">$0</b>。
+            <br/>當被動收入 ≥ 總支出，你就<b>不再需要靠工作賺錢</b>，遊戲勝利！
+          </div>
+
+          <div class="progress" title="被動收入 / 總支出">
+            <div class="fill" id="r-progress-fill"></div>
+            <div class="label" id="r-progress-label">0%</div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:16px;">
+          <h2>歷史紀錄</h2>
+          <div class="log" id="log"></div>
+        </div>
+      </div>
+
+      <!-- 右欄：資產負債 + 機會 -->
+      <div>
+        <div class="card">
+          <h2>資產與負債</h2>
+          <table>
+            <tr><td class="muted">現金</td><td class="r" id="a-cash">$0</td></tr>
+            <tr><td class="muted">股票市值</td><td class="r" id="a-stocks">$0</td></tr>
+            <tr><td class="muted">房地產（成本）</td><td class="r" id="a-house">$0</td></tr>
+            <tr><td class="muted">小生意（成本）</td><td class="r" id="a-biz">$0</td></tr>
+            <tr class="total"><td>總資產</td><td class="r" id="a-total">$0</td></tr>
+
+            <tr class="sep"><td class="muted">房貸</td><td class="r" id="l-home">$0</td></tr>
+            <tr><td class="muted">車貸</td><td class="r" id="l-car">$0</td></tr>
+            <tr><td class="muted">學貸</td><td class="r" id="l-edu">$0</td></tr>
+            <tr><td class="muted">信用卡</td><td class="r" id="l-cc">$0</td></tr>
+            <tr><td class="muted">投資房貸</td><td class="r" id="l-rein">$0</td></tr>
+            <tr class="total"><td>總負債</td><td class="r" id="l-total">$0</td></tr>
+
+            <tr class="sep total"><td>淨值</td><td class="r" id="net-worth">$0</td></tr>
+          </table>
+
+          <div class="actions-row">
+            <button class="btn ghost small" id="btn-payoff-cc" title="一次清掉信用卡，需現金">還清信用卡</button>
+            <button class="btn ghost small" id="btn-payoff-car" title="一次清掉車貸，需現金">還清車貸</button>
+            <button class="btn ghost small" id="btn-payoff-edu" title="一次清掉學貸，需現金">還清學貸</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:16px;">
+          <h2>本月事件</h2>
+          <div id="event-area">
+            <div class="muted" style="font-size:13px;">點擊下方「下一個月」抽取機會卡或事件。</div>
+          </div>
+          <div class="actions-row">
+            <button class="btn" id="btn-next">下一個月 ▶</button>
+            <button class="btn ghost" id="btn-restart">重新開始</button>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:16px;">
+          <h2>我的持有 <span class="badge" id="hold-badge">0 項</span></h2>
+          <div class="holdings" id="holdings">
+            <div class="muted" style="font-size:13px;">尚未持有任何資產。買進股票、房地產、小生意都會在此顯示。</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 開始 / 結束 modal -->
+  <div class="overlay show" id="overlay">
+    <div class="modal" id="modal">
+      <h2 id="modal-title">歡迎來到現金流遊戲</h2>
+      <p id="modal-desc">
+        每位玩家會有一份工作（薪水）、一些固定支出（房貸、車貸、學貸…），
+        目標是用機會卡買入 <b>會帶來現金流的資產</b>，讓 <b>被動收入 ≥ 總支出</b> 就贏！
+      </p>
+      <div class="tip" id="modal-tip">
+        <b>提示</b>：薪水越高的人，支出通常也越高。重點不是賺多少，而是有多少錢「自己會生錢」。
+      </div>
+      <div id="modal-body"></div>
+      <div class="actions-row" id="modal-actions"></div>
+    </div>
+  </div>
+
+  <script>
+    "use strict";
+
+    // ---------- 工具 ----------
+    const $ = (id) => document.getElementById(id);
+    const fmt = (n) => {
+      const sign = n < 0 ? "-" : "";
+      const v = Math.abs(Math.round(n));
+      return sign + "$" + v.toLocaleString();
+    };
+    const rand = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+
+    // ---------- 職業設定 ----------
+    // 每個職業 = 一份「人生財務報表」
+    const PROFESSIONS = [
+      {
+        name: "工程師",
+        salary: 9500,
+        tax: 1830,
+        homeMortgageBalance: 122000, homePay: 1100,
+        carBalance: 19000, carPay: 380,
+        eduBalance: 12000, eduPay: 180,
+        ccBalance: 4000, ccPay: 120,
+        otherExpense: 1500,
+        kidExpense: 480,
+        cash: 3500,
+      },
+      {
+        name: "醫生",
+        salary: 13200,
+        tax: 3420,
+        homeMortgageBalance: 202000, homePay: 1900,
+        carBalance: 33000, carPay: 600,
+        eduBalance: 150000, eduPay: 750,
+        ccBalance: 9000, ccPay: 270,
+        otherExpense: 2880,
+        kidExpense: 640,
+        cash: 4000,
+      },
+      {
+        name: "老師",
+        salary: 4900,
+        tax: 870,
+        homeMortgageBalance: 75000, homePay: 700,
+        carBalance: 9000, carPay: 180,
+        eduBalance: 7000, eduPay: 110,
+        ccBalance: 2000, ccPay: 60,
+        otherExpense: 880,
+        kidExpense: 240,
+        cash: 2200,
+      },
+      {
+        name: "卡車司機",
+        salary: 3300,
+        tax: 460,
+        homeMortgageBalance: 50000, homePay: 470,
+        carBalance: 5000, carPay: 100,
+        eduBalance: 0, eduPay: 0,
+        ccBalance: 1000, ccPay: 30,
+        otherExpense: 580,
+        kidExpense: 140,
+        cash: 1800,
+      },
+      {
+        name: "店長",
+        salary: 4600,
+        tax: 760,
+        homeMortgageBalance: 60000, homePay: 560,
+        carBalance: 7000, carPay: 140,
+        eduBalance: 4000, eduPay: 60,
+        ccBalance: 2000, ccPay: 60,
+        otherExpense: 800,
+        kidExpense: 220,
+        cash: 2500,
+      },
+    ];
+
+    // ---------- 狀態 ----------
+    let S = null;
+
+    function newGame(profIdx) {
+      const p = PROFESSIONS[profIdx];
+      S = {
+        prof: { ...p },
+        month: 1,
+        cash: p.cash,
+        kids: 0,
+        bankruptStreak: 0,
+        // 持有
+        stocks: [],     // { name, ticker, shares, price }
+        houses: [],     // { name, cost, downpayment, mortgage, cashflow }
+        biz: [],        // { name, cost, cashflow }
+        // 負債（生活的）
+        homeMortgage: p.homeMortgageBalance,
+        carLoan: p.carBalance,
+        eduLoan: p.eduBalance,
+        ccLoan: p.ccBalance,
+        // 動態支付
+        homePay: p.homePay,
+        carPay: p.carPay,
+        eduPay: p.eduPay,
+        ccPay: p.ccPay,
+        // 隨遊戲改變
+        salary: p.salary,
+        tax: p.tax,
+        otherExpense: p.otherExpense,
+        kidExpense: p.kidExpense,
+        // 紀錄
+        log: [],
+        gameOver: false,
+      };
+      log(`👋 你是一位<b>${p.name}</b>，月薪 ${fmt(p.salary)}，初始現金 ${fmt(p.cash)}。`);
+      log(`🎯 目標：讓「被動收入 ≥ 總支出」就贏！`);
+      hideOverlay();
+      currentEvent = null;
+      renderEvent();
+      renderAll();
+    }
+
+    // ---------- 計算 ----------
+    // 資產負債表（Balance Sheet）：用於顯示資產 / 負債 / 淨值
+    function totals() {
+      const stocksValue = S.stocks.reduce((a, s) => a + s.shares * s.price, 0);
+      const housesCost  = S.houses.reduce((a, h) => a + h.cost, 0);
+      const housesMortg = S.houses.reduce((a, h) => a + h.mortgage, 0);
+      const bizCost     = S.biz.reduce((a, b) => a + b.cost, 0);
+
+      const assetsTotal = S.cash + stocksValue + housesCost + bizCost;
+      const liabilitiesTotal = S.homeMortgage + S.carLoan + S.eduLoan + S.ccLoan + housesMortg;
+      const netWorth = assetsTotal - liabilitiesTotal;
+
+      return {
+        stocksValue, housesCost, housesMortg, bizCost,
+        assetsTotal, liabilitiesTotal, netWorth,
+      };
+    }
+
+    // ---------- 事件卡庫 ----------
+    const STOCK_DEALS = [
+      { ticker: "GLOW", name: "光能科技",     priceRange: [5, 25],   dividend: 0.0 },
+      { ticker: "STBL", name: "穩定電信",     priceRange: [20, 35],  dividend: 0.4 },
+      { ticker: "FOOD", name: "美味食品",     priceRange: [10, 22],  dividend: 0.25 },
+      { ticker: "MOON", name: "登月新創",     priceRange: [1, 8],    dividend: 0.0 },
+      { ticker: "BANK", name: "永富銀行",     priceRange: [30, 50],  dividend: 0.6 },
+      { ticker: "BIO",  name: "藍光生技",     priceRange: [3, 30],   dividend: 0.0 },
+    ];
+
+    const REAL_ESTATE_DEALS = [
+      { name: "兩房公寓出租", cost: 45000, down: 4500, monthlyRent: 480, monthlyMortPay: 250 },
+      { name: "市區小套房",   cost: 30000, down: 3000, monthlyRent: 320, monthlyMortPay: 170 },
+      { name: "三房透天",     cost: 90000, down: 9000, monthlyRent: 900, monthlyMortPay: 520 },
+      { name: "工業倉庫",     cost: 120000, down: 12000, monthlyRent: 1300, monthlyMortPay: 700 },
+      { name: "海邊度假屋",   cost: 65000, down: 6500, monthlyRent: 700, monthlyMortPay: 380 },
+      { name: "學區小公寓",   cost: 38000, down: 3800, monthlyRent: 420, monthlyMortPay: 220 },
+    ];
+
+    const BUSINESS_DEALS = [
+      { name: "自助洗衣店", cost: 25000, cashflow: 320 },
+      { name: "手搖飲加盟", cost: 60000, cashflow: 720 },
+      { name: "夾娃娃機台", cost: 8000,  cashflow: 110 },
+      { name: "停車場月租", cost: 50000, cashflow: 600 },
+      { name: "線上小課程", cost: 5000,  cashflow: 80 },
+      { name: "網路商店",   cost: 15000, cashflow: 200 },
+    ];
+
+    const DOODADS = [
+      { name: "新手機",         cost: [600, 1200] },
+      { name: "朋友婚禮紅包",   cost: [200, 800] },
+      { name: "牙齒矯正",       cost: [800, 2400] },
+      { name: "汽車維修",       cost: [400, 1800] },
+      { name: "家電壞掉",       cost: [300, 1500] },
+      { name: "一場小旅行",     cost: [500, 2200] },
+      { name: "網購剁手",       cost: [150, 700] },
+      { name: "寵物醫療",       cost: [400, 1600] },
+    ];
+
+    const MARKET_EVENTS = [
+      { type: "stockMove", desc: "🔥 科技股大漲：所有股票價格 +20%~+50%", run: () => {
+          const r = (rand(20, 50)) / 100;
+          S.stocks.forEach(s => s.price = Math.max(1, Math.round(s.price * (1 + r))));
+          return `所有股票上漲 ${Math.round(r*100)}%`;
+        }
+      },
+      { type: "stockMove", desc: "📉 股市修正：所有股票價格 -15%~-35%", run: () => {
+          const r = (rand(15, 35)) / 100;
+          S.stocks.forEach(s => s.price = Math.max(1, Math.round(s.price * (1 - r))));
+          return `所有股票下跌 ${Math.round(r*100)}%`;
+        }
+      },
+      { type: "houseSell", desc: "🏠 房地產買家上門：你可以選一間用 1.3~1.8 倍價格賣出",
+        prompt: true,
+      },
+      { type: "raise", desc: "🎉 升職加薪！月薪 +$300 ~ +$900", run: () => {
+          const r = rand(300, 900);
+          S.salary += r;
+          return `月薪 +${fmt(r)}`;
+        }
+      },
+      { type: "tax", desc: "🧾 稅務通知：稅金提高 $50 ~ $200", run: () => {
+          const r = rand(50, 200);
+          S.tax += r;
+          return `每月稅金 +${fmt(r)}`;
+        }
+      },
+    ];
+
+    const LIFE_EVENTS = [
+      { name: "你生小孩了！", run: () => {
+          if (S.kids >= 5) return "（已經有 5 個小孩，孩子們要上學了，但不再增加）";
+          S.kids += 1;
+          return `小孩 +1（每月增加 ${fmt(S.kidExpense)} 支出）`;
+        }
+      },
+      { name: "公司裁員！這個月你失業，要付完所有支出。", run: () => {
+          // 模擬一次失去整月薪水（直接扣現金）
+          S.cash -= S.salary;
+          return `現金 -${fmt(S.salary)}（失去這個月薪水）`;
+        }
+      },
+      { name: "中了彩券！", run: () => {
+          const r = rand(2000, 8000);
+          S.cash += r;
+          return `現金 +${fmt(r)}`;
+        }
+      },
+    ];
+
+    // ---------- 事件處理 ----------
+    let currentEvent = null;
+
+    function drawEvent() {
+      // 抽機率：60% deal、20% doodad、12% market、8% life
+      const r = Math.random();
+      if (r < 0.6) return makeDealEvent();
+      if (r < 0.8) return makeDoodadEvent();
+      if (r < 0.92) return makeMarketEvent();
+      return makeLifeEvent();
+    }
+
+    function makeDealEvent() {
+      // 機會卡：股票 / 房地產 / 小生意 三選一隨機
+      const t = Math.random();
+      if (t < 0.45) {
+        const base = pick(STOCK_DEALS);
+        const price = rand(base.priceRange[0], base.priceRange[1]);
+        return {
+          kind: "deal",
+          subkind: "stock",
+          title: `股票機會：${base.name}（${base.ticker}）`,
+          desc:
+            `每股 ${fmt(price)}，配息 ${fmt(base.dividend)}/股/月。\n` +
+            `小提示：低價股波動大、賺價差；高息股穩定，是被動收入主力。`,
+          stats: [
+            ["每股價格", fmt(price)],
+            ["每股月配息", fmt(base.dividend)],
+            ["你的現金", fmt(S.cash)],
+            ["最多可買", `${Math.floor(S.cash / price)} 股`],
+          ],
+          actions: buildStockActions(base, price),
+        };
+      } else if (t < 0.85) {
+        const base = pick(REAL_ESTATE_DEALS);
+        return {
+          kind: "deal",
+          subkind: "house",
+          title: `房地產機會：${base.name}`,
+          desc:
+            `總價 ${fmt(base.cost)}，頭期款 ${fmt(base.down)}，剩餘房貸 ${fmt(base.cost - base.down)}。\n` +
+            `每月租金 ${fmt(base.monthlyRent)}，每月房貸支付 ${fmt(base.monthlyMortPay)}。\n` +
+            `淨現金流 = ${fmt(base.monthlyRent - base.monthlyMortPay)} / 月`,
+          stats: [
+            ["頭期款", fmt(base.down)],
+            ["每月淨現金流", fmt(base.monthlyRent - base.monthlyMortPay)],
+            ["年現金回報", `${(((base.monthlyRent - base.monthlyMortPay)*12 / base.down) * 100).toFixed(1)}%`],
+            ["你的現金", fmt(S.cash)],
+          ],
+          actions: [
+            {
+              label: `買進（付頭期 ${fmt(base.down)}）`,
+              disabled: S.cash < base.down,
+              run: () => {
+                S.cash -= base.down;
+                S.houses.push({
+                  name: base.name,
+                  cost: base.cost,
+                  downpayment: base.down,
+                  mortgage: base.cost - base.down,
+                  rent: base.monthlyRent,
+                  mortgagePay: base.monthlyMortPay,
+                  cashflow: base.monthlyRent - base.monthlyMortPay,
+                });
+                log(`🏠 買進 <b>${base.name}</b>，每月 +${fmt(base.monthlyRent - base.monthlyMortPay)} 被動收入。`, "gain");
+              },
+            },
+            { label: "略過", run: () => log(`略過 ${base.name}。`) },
+          ],
+        };
+      } else {
+        const base = pick(BUSINESS_DEALS);
+        return {
+          kind: "deal",
+          subkind: "biz",
+          title: `小生意機會：${base.name}`,
+          desc:
+            `投入 ${fmt(base.cost)}，每月帶來 ${fmt(base.cashflow)} 現金流。\n` +
+            `這就是讓「錢自己工作」的方式！`,
+          stats: [
+            ["投資成本", fmt(base.cost)],
+            ["每月現金流", fmt(base.cashflow)],
+            ["年現金回報", `${(((base.cashflow*12) / base.cost) * 100).toFixed(1)}%`],
+            ["你的現金", fmt(S.cash)],
+          ],
+          actions: [
+            {
+              label: `投資 ${fmt(base.cost)}`,
+              disabled: S.cash < base.cost,
+              run: () => {
+                S.cash -= base.cost;
+                S.biz.push({ name: base.name, cost: base.cost, cashflow: base.cashflow });
+                log(`💼 投資 <b>${base.name}</b>，每月 +${fmt(base.cashflow)} 被動收入。`, "gain");
+              },
+            },
+            { label: "略過", run: () => log(`略過 ${base.name}。`) },
+          ],
+        };
+      }
+    }
+
+    function buildStockActions(base, price) {
+      const max = Math.floor(S.cash / price);
+      const tens = Math.min(10, max);
+      const fifties = Math.min(50, max);
+      const acts = [];
+      [tens, fifties, max].filter((v, i, a) => v > 0 && a.indexOf(v) === i).forEach(qty => {
+        acts.push({
+          label: `買 ${qty} 股（${fmt(qty * price)}）`,
+          disabled: qty < 1 || S.cash < qty * price,
+          run: () => {
+            S.cash -= qty * price;
+            const exist = S.stocks.find(s => s.ticker === base.ticker);
+            if (exist) {
+              const total = exist.shares + qty;
+              exist.price = Math.round((exist.price * exist.shares + price * qty) / total);
+              exist.shares = total;
+            } else {
+              S.stocks.push({ ticker: base.ticker, name: base.name, shares: qty, price, dividend: base.dividend });
+            }
+            log(`📈 買進 <b>${base.name}</b> ${qty} 股，每股 ${fmt(price)}。`, "gain");
+          },
+        });
+      });
+      acts.push({ label: "略過", run: () => log(`略過 ${base.name}。`) });
+      return acts;
+    }
+
+    function makeDoodadEvent() {
+      const d = pick(DOODADS);
+      const cost = rand(d.cost[0], d.cost[1]);
+      return {
+        kind: "doodad",
+        title: `額外開支：${d.name}`,
+        desc: `生活中常見的「沒辦法不花」：你需要支付 ${fmt(cost)}。\n` +
+              `小提示：「Doodads」（小東西）是讓中產階級存不到錢的兇手。`,
+        stats: [
+          ["金額", fmt(cost)],
+          ["你的現金", fmt(S.cash)],
+        ],
+        actions: [
+          {
+            label: `付錢 ${fmt(cost)}`,
+            run: () => {
+              S.cash -= cost;
+              log(`💸 ${d.name}，支出 ${fmt(cost)}。`, "loss");
+            },
+          },
+        ],
+      };
+    }
+
+    function makeMarketEvent() {
+      const m = pick(MARKET_EVENTS);
+      if (m.type === "houseSell") {
+        if (S.houses.length === 0) {
+          // 沒房子可賣，改抽其他事件
+          return makeDoodadEvent();
+        }
+        return {
+          kind: "market",
+          title: m.desc,
+          desc: "選擇要賣出的房地產，賣價約為原始成本的 1.3~1.8 倍。",
+          stats: [],
+          actions: S.houses.map((h, i) => ({
+            label: `賣出 ${h.name}（成本 ${fmt(h.cost)}）`,
+            run: () => {
+              const mult = (rand(130, 180)) / 100;
+              const sale = Math.round(h.cost * mult);
+              const profit = sale - h.mortgage;
+              S.cash += profit;
+              log(`🏠 賣掉 <b>${h.name}</b>，售價 ${fmt(sale)}，扣掉房貸 ${fmt(h.mortgage)}，淨入袋 ${fmt(profit)}。`, "gain");
+              S.houses.splice(i, 1);
+            },
+          })).concat([{ label: "都不賣", run: () => log("選擇不賣出任何房地產。") }]),
+        };
+      } else {
+        return {
+          kind: "market",
+          title: m.desc,
+          desc: "市場事件會自動套用。",
+          stats: [],
+          actions: [
+            { label: "確認", run: () => { const r = m.run(); log(`📊 ${m.desc}：${r}`); } },
+          ],
+        };
+      }
+    }
+
+    function makeLifeEvent() {
+      const e = pick(LIFE_EVENTS);
+      return {
+        kind: "life",
+        title: e.name,
+        desc: "人生不只工作，重大事件會影響你的財務。",
+        stats: [],
+        actions: [
+          { label: "繼續", run: () => { const r = e.run(); log(`🌟 ${e.name}：${r}`); } },
+        ],
+      };
+    }
+
+    // ---------- 月結 ----------
+    function nextMonth() {
+      if (S.gameOver) return;
+      // 結算現金流
+      const t = computeMonthly();
+      S.cash += t.cashflow;
+      S.month += 1;
+
+      log(
+        `📅 第 ${S.month - 1} 月結算：收入 ${fmt(t.income)}、支出 ${fmt(t.expense)}、` +
+        `現金流 <b class="${t.cashflow >= 0 ? "gain" : "loss"}">${fmt(t.cashflow)}</b>。`
+      );
+
+      // 破產檢查：現金 < 0 持續超過 2 月就 GG
+      if (S.cash < 0) {
+        S.bankruptStreak += 1;
+        if (S.bankruptStreak >= 2) {
+          return endGame(false);
+        }
+      } else {
+        S.bankruptStreak = 0;
+      }
+
+      // 勝利檢查：被動 ≥ 支出
+      if (t.passive >= t.expense) {
+        return endGame(true);
+      }
+
+      // 抽事件
+      currentEvent = drawEvent();
+      renderAll();
+    }
+
+    // 計算「顯示用 + 實際結算用」的月度數據
+    function computeMonthly() {
+      const dividends = S.stocks.reduce((a, s) => a + (s.dividend || 0) * s.shares, 0);
+      const rentGross = S.houses.reduce((a, h) => a + h.rent, 0);
+      const housesPay = S.houses.reduce((a, h) => a + h.mortgagePay, 0);
+      const rentNet = rentGross - housesPay; // 淨租金
+      const bizCF = S.biz.reduce((a, b) => a + b.cashflow, 0);
+
+      const passive = dividends + rentNet + bizCF;
+      const income = S.salary + passive;
+
+      const expense =
+        S.tax +
+        S.homePay +
+        S.carPay +
+        S.eduPay +
+        S.ccPay +
+        S.otherExpense +
+        S.kids * S.kidExpense;
+
+      return {
+        dividends, rentGross, housesPay, rentNet, bizCF,
+        passive, income, expense,
+        cashflow: income - expense,
+      };
+    }
+
+    // ---------- 結束畫面 ----------
+    function endGame(win) {
+      S.gameOver = true;
+      const t = computeMonthly();
+      const a = totals();
+      const overlay = $("overlay");
+      const title = win ? "🎊 你跳出老鼠賽跑了！" : "💔 破產了…";
+      const desc = win
+        ? `恭喜！經過 <b>${S.month - 1}</b> 個月，你的<b>被動收入</b>已經能覆蓋所有支出，財務自由！`
+        : `現金已連續為負，無法支付每月支出。再玩一次，這次試著早點累積會生錢的資產。`;
+      $("modal-title").textContent = title;
+      $("modal-desc").innerHTML = desc;
+      $("modal-tip").innerHTML = win
+        ? `<b>關鍵心法</b>：用<b>主動收入</b>買入<b>會帶來現金流的資產</b>，再用資產的現金流買更多資產，這就是富人的循環。`
+        : `<b>關鍵心法</b>：先還掉<b>高利率負債</b>（信用卡），同時用現金流買入<b>會生錢的資產</b>，避免在 Doodads（小東西）上花太多錢。`;
+      const body = $("modal-body");
+      body.innerHTML = `
+        <div class="end-stats">
+          <div class="row"><span class="muted">總月份</span><b>${S.month - 1}</b></div>
+          <div class="row"><span class="muted">薪水（主動）</span><b>${fmt(S.salary)}</b></div>
+          <div class="row"><span class="muted">被動收入</span><b class="good">${fmt(t.passive)}</b></div>
+          <div class="row"><span class="muted">總支出</span><b>${fmt(t.expense)}</b></div>
+          <div class="row"><span class="muted">淨值</span><b>${fmt(a.netWorth)}</b></div>
+        </div>
+      `;
+      const acts = $("modal-actions");
+      acts.innerHTML = "";
+      const btn = document.createElement("button");
+      btn.className = "btn";
+      btn.textContent = "再玩一次";
+      btn.onclick = () => showStartScreen();
+      acts.appendChild(btn);
+      overlay.classList.add("show");
+    }
+
+    // ---------- 渲染 ----------
+    function renderAll() {
+      if (!S) return;
+      const t = computeMonthly();
+      const a = totals();
+      // top
+      $("t-job").textContent = S.prof.name;
+      $("t-month").textContent = S.month;
+      $("t-cash").textContent = fmt(S.cash);
+      $("t-kids").textContent = S.kids;
+
+      // 損益表
+      $("r-salary").textContent = fmt(S.salary);
+      $("r-interest").textContent = fmt(t.dividends);
+      $("r-rent").textContent = fmt(t.rentGross);
+      $("r-biz").textContent = fmt(t.bizCF);
+      $("r-income").textContent = fmt(t.income);
+
+      $("e-tax").textContent = fmt(S.tax);
+      $("e-mortgage").textContent = fmt(S.homePay);
+      $("e-car").textContent = fmt(S.carPay);
+      $("e-edu").textContent = fmt(S.eduPay);
+      $("e-cc").textContent = fmt(S.ccPay);
+      $("e-other").textContent = fmt(S.otherExpense);
+      $("e-kids").textContent = fmt(S.kids * S.kidExpense);
+      $("e-rein").textContent = fmt(t.housesPay);
+
+      const totalExpenseShown = S.tax + S.homePay + S.carPay + S.eduPay + S.ccPay + S.otherExpense + (S.kids * S.kidExpense) + t.housesPay;
+      $("r-expense").textContent = fmt(totalExpenseShown);
+      const grossIncomeShown = S.salary + t.dividends + t.rentGross + t.bizCF;
+      const cf = grossIncomeShown - totalExpenseShown;
+      $("r-cashflow").textContent = fmt(cf);
+      $("r-cashflow").className = "r " + (cf >= 0 ? "good" : "bad");
+
+      $("cf-badge").textContent = `月現金流：${fmt(cf)}`;
+      $("cf-badge").style.color = cf >= 0 ? "var(--good)" : "var(--bad)";
+
+      const passiveShown = t.dividends + t.rentNet + t.bizCF;
+      $("r-passive").textContent = fmt(passiveShown);
+
+      const goal = t.expense; // 用「不含投資房貸」的版本作為勝利門檻
+      const pct = goal > 0 ? Math.min(100, Math.round((passiveShown / goal) * 100)) : 100;
+      $("r-progress-fill").style.width = pct + "%";
+      $("r-progress-label").textContent = `被動收入 / 支出：${pct}%`;
+
+      // 資產負債
+      $("a-cash").textContent = fmt(S.cash);
+      $("a-stocks").textContent = fmt(a.stocksValue);
+      $("a-house").textContent = fmt(a.housesCost);
+      $("a-biz").textContent = fmt(a.bizCost);
+      $("a-total").textContent = fmt(a.assetsTotal);
+
+      $("l-home").textContent = fmt(S.homeMortgage);
+      $("l-car").textContent = fmt(S.carLoan);
+      $("l-edu").textContent = fmt(S.eduLoan);
+      $("l-cc").textContent = fmt(S.ccLoan);
+      $("l-rein").textContent = fmt(a.housesMortg);
+      $("l-total").textContent = fmt(a.liabilitiesTotal);
+
+      $("net-worth").textContent = fmt(a.netWorth);
+      $("net-worth").className = "r " + (a.netWorth >= 0 ? "good" : "bad");
+
+      // 「下一個月」按鈕：有未處理事件或遊戲結束時禁用
+      $("btn-next").disabled = !!currentEvent || S.gameOver;
+      $("btn-next").textContent = currentEvent ? "請先處理本月事件" : "下一個月 ▶";
+
+      // 還款按鈕
+      $("btn-payoff-cc").disabled  = S.ccLoan === 0  || S.cash < S.ccLoan;
+      $("btn-payoff-car").disabled = S.carLoan === 0 || S.cash < S.carLoan;
+      $("btn-payoff-edu").disabled = S.eduLoan === 0 || S.cash < S.eduLoan;
+      $("btn-payoff-cc").textContent  = S.ccLoan  ? `還清信用卡 (${fmt(S.ccLoan)})`  : "無信用卡";
+      $("btn-payoff-car").textContent = S.carLoan ? `還清車貸 (${fmt(S.carLoan)})`   : "無車貸";
+      $("btn-payoff-edu").textContent = S.eduLoan ? `還清學貸 (${fmt(S.eduLoan)})`   : "無學貸";
+
+      // 持有
+      renderHoldings();
+      // 事件
+      renderEvent();
+      // log
+      renderLog();
+    }
+
+    function renderHoldings() {
+      const el = $("holdings");
+      el.innerHTML = "";
+      const items = [
+        ...S.stocks.map(s => ({
+          title: `📈 ${s.name} (${s.ticker}) ×${s.shares}`,
+          meta: `每股 ${fmt(s.price)}　月配息 ${fmt(s.dividend * s.shares)}　市值 ${fmt(s.shares * s.price)}`,
+          sell: () => {
+            const sale = s.shares * s.price;
+            S.cash += sale;
+            log(`📈 賣掉 <b>${s.name}</b> ${s.shares} 股，套現 ${fmt(sale)}。`, "gain");
+            S.stocks = S.stocks.filter(x => x !== s);
+            renderAll();
+          },
+        })),
+        ...S.houses.map(h => ({
+          title: `🏠 ${h.name}`,
+          meta: `成本 ${fmt(h.cost)}　月淨現金流 ${fmt(h.cashflow)}　剩餘房貸 ${fmt(h.mortgage)}`,
+        })),
+        ...S.biz.map(b => ({
+          title: `💼 ${b.name}`,
+          meta: `成本 ${fmt(b.cost)}　月現金流 ${fmt(b.cashflow)}`,
+        })),
+      ];
+      $("hold-badge").textContent = `${items.length} 項`;
+      if (items.length === 0) {
+        el.innerHTML = `<div class="muted" style="font-size:13px;">尚未持有任何資產。買進股票、房地產、小生意都會在此顯示。</div>`;
+        return;
+      }
+      items.forEach(it => {
+        const row = document.createElement("div");
+        row.className = "hold-item";
+        const left = document.createElement("div");
+        left.innerHTML = `<div>${it.title}</div><div class="meta">${it.meta}</div>`;
+        const right = document.createElement("div");
+        right.className = "actions";
+        if (it.sell) {
+          const b = document.createElement("button");
+          b.className = "btn ghost small";
+          b.textContent = "賣出";
+          b.onclick = it.sell;
+          right.appendChild(b);
+        }
+        row.appendChild(left);
+        row.appendChild(right);
+        el.appendChild(row);
+      });
+    }
+
+    function renderEvent() {
+      const area = $("event-area");
+      if (!currentEvent) {
+        area.innerHTML = `<div class="muted" style="font-size:13px;">點擊下方「下一個月」抽取機會卡或事件。</div>`;
+        return;
+      }
+      const e = currentEvent;
+      const html =
+        `<div class="event kind-${e.kind}">` +
+        `<div class="kind">${kindLabel(e.kind)}</div>` +
+        `<div class="title">${e.title}</div>` +
+        `<div class="desc">${e.desc || ""}</div>` +
+        (e.stats && e.stats.length
+          ? `<div class="stats">${e.stats.map(([k, v]) =>
+              `<span class="label">${k}</span><span class="v">${v}</span>`).join("")}</div>`
+          : "") +
+        `<div class="actions-row" id="event-actions"></div>` +
+        `</div>`;
+      area.innerHTML = html;
+      const actsEl = $("event-actions");
+      e.actions.forEach((a, idx) => {
+        const b = document.createElement("button");
+        b.className = "btn" + (idx === e.actions.length - 1 ? " ghost" : "");
+        b.textContent = a.label;
+        if (a.disabled) b.disabled = true;
+        b.onclick = () => {
+          a.run && a.run();
+          currentEvent = null;
+          renderAll();
+        };
+        actsEl.appendChild(b);
+      });
+    }
+
+    function kindLabel(k) {
+      return ({ deal: "機會卡", doodad: "額外開支", market: "市場事件", life: "人生事件" })[k] || k;
+    }
+
+    function renderLog() {
+      const el = $("log");
+      el.innerHTML = S.log.slice(-50).map(r => `<div class="row">${r}</div>`).join("");
+      el.scrollTop = el.scrollHeight;
+    }
+
+    function log(msg, cls) {
+      S.log.push(cls ? `<span class="${cls}">${msg}</span>` : msg);
+    }
+
+    // ---------- 開始畫面 ----------
+    function showStartScreen() {
+      const overlay = $("overlay");
+      $("modal-title").textContent = "選一個職業開始遊戲";
+      $("modal-desc").innerHTML =
+        "每個職業有不同的<b>薪水</b>、<b>支出</b>和<b>負債</b>。" +
+        "看似薪水高就贏？其實「<b>淨現金流</b>」才是決定你能否累積資產的關鍵。";
+      $("modal-tip").innerHTML =
+        `<b>玩法</b>：每按一次「下一個月」會抽機會卡。看到好的<b>會帶來現金流</b>的資產（房子／生意／高息股）就買，` +
+        `避開不必要的開銷。當<b>被動收入 ≥ 總支出</b>，遊戲勝利！`;
+      const body = $("modal-body");
+      body.innerHTML = "";
+      const grid = document.createElement("div");
+      grid.className = "professions";
+      PROFESSIONS.forEach((p, i) => {
+        const sumExp = p.tax + p.homePay + p.carPay + p.eduPay + p.ccPay + p.otherExpense;
+        const cf = p.salary - sumExp;
+        const card = document.createElement("div");
+        card.className = "prof";
+        card.innerHTML = `
+          <div class="name">${p.name}</div>
+          <div class="row"><span>月薪</span><b>${fmt(p.salary)}</b></div>
+          <div class="row"><span>月支出</span><b>${fmt(sumExp)}</b></div>
+          <div class="row"><span>月現金流</span><b style="color:${cf >= 0 ? 'var(--good)' : 'var(--bad)'}">${fmt(cf)}</b></div>
+          <div class="row"><span>初始現金</span><b>${fmt(p.cash)}</b></div>
+        `;
+        card.onclick = () => newGame(i);
+        grid.appendChild(card);
+      });
+      body.appendChild(grid);
+      $("modal-actions").innerHTML = "";
+      overlay.classList.add("show");
+    }
+
+    function hideOverlay() {
+      $("overlay").classList.remove("show");
+    }
+
+    // ---------- 還款 ----------
+    function payoff(kind) {
+      const map = {
+        cc:  { bal: "ccLoan",   pay: "ccPay",  name: "信用卡" },
+        car: { bal: "carLoan",  pay: "carPay", name: "車貸" },
+        edu: { bal: "eduLoan",  pay: "eduPay", name: "學貸" },
+      };
+      const m = map[kind];
+      if (!m) return;
+      const bal = S[m.bal];
+      if (bal <= 0 || S.cash < bal) return;
+      S.cash -= bal;
+      S[m.bal] = 0;
+      const oldPay = S[m.pay];
+      S[m.pay] = 0;
+      log(`✅ 還清 <b>${m.name}</b>（-${fmt(bal)}），月支出減少 ${fmt(oldPay)}。`, "gain");
+      renderAll();
+    }
+
+    // ---------- 綁定 ----------
+    $("btn-next").onclick = nextMonth;
+    $("btn-restart").onclick = showStartScreen;
+    $("btn-payoff-cc").onclick = () => payoff("cc");
+    $("btn-payoff-car").onclick = () => payoff("car");
+    $("btn-payoff-edu").onclick = () => payoff("edu");
+
+    // 初始：顯示開始畫面
+    showStartScreen();
+  </script>
+</body>
+</html>
