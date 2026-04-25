@@ -436,6 +436,16 @@
       text-align: center; line-height: 1.5;
     }
     .center-info b { color: var(--text); }
+    .cell.center .dice-row {
+      display: flex; align-items: center;
+      gap: 12px; flex-wrap: wrap;
+      justify-content: center;
+    }
+    .cell.center .dice-row .btn {
+      padding: 10px 18px;
+      font-size: 15px;
+      white-space: nowrap;
+    }
 
     /* 持有資訊：賣出損益 */
     .hold-item .body { flex: 1; min-width: 0; }
@@ -444,6 +454,68 @@
       line-height: 1.5;
     }
     .hold-item .sell-info b { font-variant-numeric: tabular-nums; }
+
+    /* ---------- 手機響應式 ---------- */
+    @media (max-width: 720px) {
+      .app { padding: 12px; }
+      .card { padding: 12px; border-radius: 14px; }
+      .card h2 { font-size: 13px; }
+      .topbar { gap: 8px; margin-bottom: 12px; }
+      .brand h1 { font-size: 17px; }
+      .brand .sub { font-size: 11px; }
+      .pill { padding: 6px 10px; font-size: 12px; }
+      table { font-size: 13px; }
+
+      .board {
+        grid-template-rows: repeat(5, minmax(56px, auto));
+        gap: 4px;
+        max-width: 100%;
+      }
+      .cell { padding: 2px; font-size: 10px; border-radius: 8px; }
+      .cell .icon { font-size: 16px; }
+      .cell .name { font-size: 9px; }
+      .cell .token {
+        width: 14px; height: 14px;
+        top: 2px; right: 2px;
+        border-width: 1.5px;
+      }
+      .cell.center { padding: 8px; gap: 8px; font-size: 12px; }
+      .dice { width: 48px; height: 48px; font-size: 24px; border-radius: 10px; }
+      .cell.center .dice-row { gap: 8px; }
+      .cell.center .dice-row .btn { padding: 8px 14px; font-size: 13px; }
+
+      .actions-row { gap: 6px; }
+      .actions-row .btn { padding: 8px 12px; font-size: 13px; }
+
+      .hold-item { flex-direction: column; gap: 6px; }
+      .hold-item .actions { width: 100%; }
+      .hold-item .actions .btn { width: 100%; }
+
+      .event { padding: 12px; }
+      .event .title { font-size: 16px; }
+      .event .stats { grid-template-columns: 1fr; }
+
+      .modal { padding: 16px; border-radius: 14px; }
+      .modal h2 { font-size: 19px; }
+      .professions { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .prof { padding: 10px; }
+    }
+
+    @media (max-width: 480px) {
+      .topbar-stats { width: 100%; }
+      .topbar-stats .pill {
+        flex: 1 1 calc(50% - 4px);
+        justify-content: space-between;
+        font-size: 11px; padding: 5px 9px;
+      }
+      .board { grid-template-rows: repeat(5, minmax(46px, auto)); }
+      .cell .icon { font-size: 14px; }
+      .cell .name { font-size: 8px; }
+      .cell.center { padding: 6px; gap: 6px; font-size: 11px; }
+      .dice { width: 42px; height: 42px; font-size: 20px; }
+      .cell.center .dice-row .btn { padding: 7px 12px; font-size: 12px; }
+      .professions { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
@@ -546,7 +618,6 @@
             <div class="muted" style="font-size:13px;">點擊地圖中央「🎲 擲骰子」開始你的人生旅程。</div>
           </div>
           <div class="actions-row">
-            <button class="btn" id="btn-next">🎲 擲骰子</button>
             <button class="btn ghost" id="btn-restart">重新開始</button>
           </div>
         </div>
@@ -1264,13 +1335,6 @@
       $("net-worth").textContent = fmt(a.netWorth);
       $("net-worth").className = "r " + (a.netWorth >= 0 ? "good" : "bad");
 
-      // 「擲骰子」按鈕：有未處理事件、骰子滾動中、或遊戲結束時禁用
-      $("btn-next").disabled = !!currentEvent || S.gameOver || isRolling;
-      if (S.gameOver)         $("btn-next").textContent = "遊戲結束";
-      else if (isRolling)     $("btn-next").textContent = "🎲 移動中…";
-      else if (currentEvent)  $("btn-next").textContent = "請先處理本回合事件";
-      else                    $("btn-next").textContent = "🎲 擲骰子";
-
       // 還款按鈕
       $("btn-payoff-cc").disabled  = S.ccLoan === 0  || S.cash < S.ccLoan;
       $("btn-payoff-car").disabled = S.carLoan === 0 || S.cash < S.carLoan;
@@ -1312,23 +1376,43 @@
         el.appendChild(div);
       });
 
-      // 中央資訊區：骰子 + 提示
+      // 中央資訊區：骰子 + 擲骰子按鈕 + 提示
       const center = document.createElement("div");
       center.className = "cell center";
       const cur = S ? BOARD[S.position] : BOARD[0];
       const diceText = lastDice != null ? lastDice : "🎲";
       const tip = !S ? "選擇職業開始"
-        : isRolling   ? "前進中…"
-        : currentEvent ? "請先處理事件"
+        : isRolling     ? "移動中…"
+        : currentEvent  ? "請先處理事件"
         : (cur && cur.type === "payday")
             ? "你在 PAYDAY，可以再擲骰子繼續"
-            : "按下方「🎲 擲骰子」前進";
-      center.innerHTML =
-        `<div class="dice ${isRolling ? "rolling" : ""}">${diceText}</div>` +
-        `<div class="center-info">` +
-          `目前位置：<b>${cur ? cur.name : "—"}</b>` +
-          `<br/>${tip}` +
-        `</div>`;
+            : "按右側「🎲 擲骰子」前進";
+
+      const diceRow = document.createElement("div");
+      diceRow.className = "dice-row";
+      diceRow.innerHTML = `<div class="dice ${isRolling ? "rolling" : ""}">${diceText}</div>`;
+      const rollBtn = document.createElement("button");
+      rollBtn.className = "btn";
+      rollBtn.id = "btn-roll";
+      const disabled = !S || S.gameOver || isRolling || !!currentEvent;
+      rollBtn.disabled = disabled;
+      rollBtn.textContent =
+        !S                      ? "🎲 開始遊戲"
+        : S.gameOver            ? "遊戲結束"
+        : isRolling             ? "🎲 移動中…"
+        : currentEvent          ? "請先處理事件"
+                                : "🎲 擲骰子";
+      rollBtn.onclick = rollDice;
+      diceRow.appendChild(rollBtn);
+
+      const info = document.createElement("div");
+      info.className = "center-info";
+      info.innerHTML =
+        `目前位置：<b>${cur ? cur.name : "—"}</b>` +
+        `<br/>${tip}`;
+
+      center.appendChild(diceRow);
+      center.appendChild(info);
       el.appendChild(center);
 
       // badge
@@ -1550,7 +1634,7 @@
     }
 
     // ---------- 綁定 ----------
-    $("btn-next").onclick = rollDice;
+    // 擲骰子按鈕（btn-roll）由 renderBoard 動態建立並綁定 rollDice
     $("btn-restart").onclick = showStartScreen;
     $("btn-payoff-cc").onclick = () => payoff("cc");
     $("btn-payoff-car").onclick = () => payoff("car");
