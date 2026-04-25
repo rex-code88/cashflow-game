@@ -337,6 +337,113 @@
       padding: 4px 0;
     }
     .end-stats .row b { font-variant-numeric: tabular-nums; }
+
+    /* 人生地圖 */
+    .board-card { margin-bottom: 16px; }
+    .board-card h2 { margin-bottom: 12px; }
+    .board {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      grid-template-rows: repeat(5, minmax(72px, auto));
+      gap: 6px;
+      max-width: 760px;
+      margin: 0 auto;
+    }
+    .cell {
+      position: relative;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      font-size: 11px; color: var(--muted);
+      padding: 4px;
+      text-align: center;
+      min-height: 0;
+    }
+    .cell .icon { font-size: 20px; line-height: 1; }
+    .cell .name { margin-top: 2px; line-height: 1.1; font-size: 10px; }
+    .cell.type-payday {
+      background: linear-gradient(135deg, rgba(251,191,36,0.30), rgba(244,63,94,0.18));
+      border-color: rgba(251,191,36,0.55);
+      color: var(--warn); font-weight: 700;
+    }
+    .cell.type-deal {
+      background: linear-gradient(135deg, rgba(34,211,238,0.18), rgba(167,139,250,0.10));
+      border-color: rgba(34,211,238,0.35);
+      color: var(--accent);
+    }
+    .cell.type-doodad {
+      background: rgba(244,63,94,0.10);
+      border-color: rgba(244,63,94,0.30);
+      color: var(--bad);
+    }
+    .cell.type-market {
+      background: rgba(167,139,250,0.12);
+      border-color: rgba(167,139,250,0.35);
+      color: var(--accent-2);
+    }
+    .cell.type-life {
+      background: rgba(52,211,153,0.10);
+      border-color: rgba(52,211,153,0.35);
+      color: var(--good);
+    }
+    .cell.active {
+      box-shadow: 0 0 0 2px var(--accent), 0 0 24px rgba(34,211,238,0.45);
+      transform: translateY(-2px);
+      transition: transform 200ms ease, box-shadow 200ms ease;
+    }
+    .cell .token {
+      position: absolute;
+      width: 20px; height: 20px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #f8fafc, var(--accent));
+      border: 2px solid white;
+      box-shadow: 0 0 12px var(--accent);
+      top: 4px; right: 4px;
+      z-index: 2;
+    }
+    .cell.center {
+      grid-column: 2 / span 4;
+      grid-row: 2 / span 3;
+      background: rgba(15,23,42,0.55);
+      border: 1px dashed var(--border);
+      gap: 10px;
+      padding: 14px;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .dice {
+      font-size: 36px;
+      font-weight: 800;
+      background: white;
+      color: #0b1224;
+      border-radius: 14px;
+      width: 64px; height: 64px;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 8px 18px rgba(0,0,0,0.4);
+      user-select: none;
+      font-variant-numeric: tabular-nums;
+    }
+    .dice.rolling { animation: shake 220ms ease-in-out infinite; }
+    @keyframes shake {
+      0%   { transform: rotate(-10deg) scale(1); }
+      50%  { transform: rotate(10deg) scale(1.05); }
+      100% { transform: rotate(-10deg) scale(1); }
+    }
+    .center-info {
+      font-size: 12px; color: var(--muted);
+      text-align: center; line-height: 1.5;
+    }
+    .center-info b { color: var(--text); }
+
+    /* 持有資訊：賣出損益 */
+    .hold-item .body { flex: 1; min-width: 0; }
+    .hold-item .sell-info {
+      font-size: 11px; margin-top: 4px; color: var(--muted);
+      line-height: 1.5;
+    }
+    .hold-item .sell-info b { font-variant-numeric: tabular-nums; }
   </style>
 </head>
 <body>
@@ -355,6 +462,12 @@
         <span class="pill"><span class="label">現金</span><b id="t-cash">$0</b></span>
         <span class="pill"><span class="label">小孩</span><b id="t-kids">0</b></span>
       </div>
+    </div>
+
+    <!-- 人生地圖（橫跨兩欄） -->
+    <div class="card board-card">
+      <h2>人生地圖 <span class="badge" id="board-badge">擲骰子前進</span></h2>
+      <div class="board" id="board"></div>
     </div>
 
     <div class="grid">
@@ -428,12 +541,12 @@
         </div>
 
         <div class="card" style="margin-top:16px;">
-          <h2>本月事件</h2>
+          <h2>本回合事件 <span class="badge" id="event-badge">—</span></h2>
           <div id="event-area">
-            <div class="muted" style="font-size:13px;">點擊下方「下一個月」抽取機會卡或事件。</div>
+            <div class="muted" style="font-size:13px;">點擊地圖中央「🎲 擲骰子」開始你的人生旅程。</div>
           </div>
           <div class="actions-row">
-            <button class="btn" id="btn-next">下一個月 ▶</button>
+            <button class="btn" id="btn-next">🎲 擲骰子</button>
             <button class="btn ghost" id="btn-restart">重新開始</button>
           </div>
         </div>
@@ -542,8 +655,49 @@
       },
     ];
 
+    // ---------- 人生地圖 ----------
+    // 18 格的環狀軌道。經過或停留 PAYDAY 就月結。
+    const BOARD = [
+      { type: "payday", name: "起點"   },  // 0
+      { type: "deal",   name: "機會"   },  // 1
+      { type: "doodad", name: "額外開支" }, // 2
+      { type: "deal",   name: "機會"   },  // 3
+      { type: "market", name: "市場事件" }, // 4
+      { type: "payday", name: "PAYDAY" },  // 5
+      { type: "deal",   name: "機會"   },  // 6
+      { type: "life",   name: "人生事件" }, // 7
+      { type: "deal",   name: "機會"   },  // 8
+      { type: "doodad", name: "額外開支" }, // 9
+      { type: "payday", name: "PAYDAY" },  // 10
+      { type: "deal",   name: "機會"   },  // 11
+      { type: "market", name: "市場事件" }, // 12
+      { type: "deal",   name: "機會"   },  // 13
+      { type: "doodad", name: "額外開支" }, // 14
+      { type: "payday", name: "PAYDAY" },  // 15
+      { type: "deal",   name: "機會"   },  // 16
+      { type: "life",   name: "人生事件" }, // 17
+    ];
+
+    const SPACE_ICON = {
+      payday: "💰",
+      deal:   "⭐",
+      doodad: "💸",
+      market: "📊",
+      life:   "❤",
+    };
+
+    // 把線性 index 轉成 grid 的 (row, col)，順時針從左上角開始
+    function cellGridArea(i) {
+      if (i <= 5)  return [1, i + 1];      // 0..5 上排
+      if (i <= 8)  return [i - 4, 6];      // 6..8 右排（上→下）
+      if (i <= 14) return [5, 15 - i];     // 9..14 下排（右→左）
+      return [19 - i, 1];                  // 15..17 左排（下→上）
+    }
+
     // ---------- 狀態 ----------
     let S = null;
+    let isRolling = false;
+    let lastDice = null;
 
     function newGame(profIdx) {
       const p = PROFESSIONS[profIdx];
@@ -553,10 +707,12 @@
         cash: p.cash,
         kids: 0,
         bankruptStreak: 0,
-        // 持有
-        stocks: [],     // { name, ticker, shares, price }
-        houses: [],     // { name, cost, downpayment, mortgage, cashflow }
-        biz: [],        // { name, cost, cashflow }
+        // 地圖位置（0 = 起點）
+        position: 0,
+        // 持有：股票多了 avgCost；房子/生意多了 marketValue
+        stocks: [],     // { name, ticker, shares, price, avgCost, dividend }
+        houses: [],     // { name, cost, downpayment, mortgage, cashflow, marketValue }
+        biz: [],        // { name, cost, cashflow, marketValue }
         // 負債（生活的）
         homeMortgage: p.homeMortgageBalance,
         carLoan: p.carBalance,
@@ -577,9 +733,12 @@
         gameOver: false,
       };
       log(`👋 你是一位<b>${p.name}</b>，月薪 ${fmt(p.salary)}，初始現金 ${fmt(p.cash)}。`);
+      log(`🎲 擲骰子在「人生地圖」上前進；經過 <b>PAYDAY</b> 就月結。`);
       log(`🎯 目標：讓「被動收入 ≥ 總支出」就贏！`);
       hideOverlay();
       currentEvent = null;
+      isRolling = false;
+      lastDice = null;
       renderEvent();
       renderAll();
     }
@@ -654,8 +813,29 @@
           return `所有股票下跌 ${Math.round(r*100)}%`;
         }
       },
-      { type: "houseSell", desc: "🏠 房地產買家上門：你可以選一間用 1.3~1.8 倍價格賣出",
-        prompt: true,
+      { type: "houseMove", desc: "🏠 房市熱潮：所有房地產估值 +15%~+40%（可從持有列表決定是否賣出）", run: () => {
+          if (S.houses.length === 0) return "（你還沒有房地產可受惠）";
+          const r = rand(15, 40) / 100;
+          S.houses.forEach(h => h.marketValue = Math.round(h.marketValue * (1 + r)));
+          return `所有房地產估值 +${Math.round(r*100)}%，記得到「我的持有」看賣出價格！`;
+        }
+      },
+      { type: "houseMove", desc: "📉 房市低迷：所有房地產估值 -10%~-25%", run: () => {
+          if (S.houses.length === 0) return "（你還沒有房地產，這次沒被波及）";
+          const r = rand(10, 25) / 100;
+          S.houses.forEach(h => {
+            const next = Math.round(h.marketValue * (1 - r));
+            h.marketValue = Math.max(Math.round(h.mortgage * 0.8), next);
+          });
+          return `所有房地產估值 -${Math.round(r*100)}%`;
+        }
+      },
+      { type: "bizMove", desc: "🚀 小生意風口：所有小生意估值 +15%~+35%", run: () => {
+          if (S.biz.length === 0) return "（你還沒有小生意可受惠）";
+          const r = rand(15, 35) / 100;
+          S.biz.forEach(b => b.marketValue = Math.round(b.marketValue * (1 + r)));
+          return `所有小生意估值 +${Math.round(r*100)}%`;
+        }
       },
       { type: "raise", desc: "🎉 升職加薪！月薪 +$300 ~ +$900", run: () => {
           const r = rand(300, 900);
@@ -694,15 +874,6 @@
 
     // ---------- 事件處理 ----------
     let currentEvent = null;
-
-    function drawEvent() {
-      // 抽機率：60% deal、20% doodad、12% market、8% life
-      const r = Math.random();
-      if (r < 0.6) return makeDealEvent();
-      if (r < 0.8) return makeDoodadEvent();
-      if (r < 0.92) return makeMarketEvent();
-      return makeLifeEvent();
-    }
 
     function makeDealEvent() {
       // 機會卡：股票 / 房地產 / 小生意 三選一隨機
@@ -755,6 +926,7 @@
                   rent: base.monthlyRent,
                   mortgagePay: base.monthlyMortPay,
                   cashflow: base.monthlyRent - base.monthlyMortPay,
+                  marketValue: base.cost, // 初始市值 = 成本，會隨月份/市場事件浮動
                 });
                 log(`🏠 買進 <b>${base.name}</b>，每月 +${fmt(base.monthlyRent - base.monthlyMortPay)} 被動收入。`, "gain");
               },
@@ -783,7 +955,11 @@
               disabled: S.cash < base.cost,
               run: () => {
                 S.cash -= base.cost;
-                S.biz.push({ name: base.name, cost: base.cost, cashflow: base.cashflow });
+                S.biz.push({
+                  name: base.name, cost: base.cost,
+                  cashflow: base.cashflow,
+                  marketValue: base.cost,
+                });
                 log(`💼 投資 <b>${base.name}</b>，每月 +${fmt(base.cashflow)} 被動收入。`, "gain");
               },
             },
@@ -806,11 +982,17 @@
             S.cash -= qty * price;
             const exist = S.stocks.find(s => s.ticker === base.ticker);
             if (exist) {
-              const total = exist.shares + qty;
-              exist.price = Math.round((exist.price * exist.shares + price * qty) / total);
-              exist.shares = total;
+              const totalShares = exist.shares + qty;
+              const totalCost = exist.avgCost * exist.shares + price * qty;
+              exist.avgCost = totalCost / totalShares;
+              exist.shares = totalShares;
+              exist.price = price; // 更新為最新市價
             } else {
-              S.stocks.push({ ticker: base.ticker, name: base.name, shares: qty, price, dividend: base.dividend });
+              S.stocks.push({
+                ticker: base.ticker, name: base.name,
+                shares: qty, price, avgCost: price,
+                dividend: base.dividend,
+              });
             }
             log(`📈 買進 <b>${base.name}</b> ${qty} 股，每股 ${fmt(price)}。`, "gain");
           },
@@ -846,39 +1028,15 @@
 
     function makeMarketEvent() {
       const m = pick(MARKET_EVENTS);
-      if (m.type === "houseSell") {
-        if (S.houses.length === 0) {
-          // 沒房子可賣，改抽其他事件
-          return makeDoodadEvent();
-        }
-        return {
-          kind: "market",
-          title: m.desc,
-          desc: "選擇要賣出的房地產，賣價約為原始成本的 1.3~1.8 倍。",
-          stats: [],
-          actions: S.houses.map((h, i) => ({
-            label: `賣出 ${h.name}（成本 ${fmt(h.cost)}）`,
-            run: () => {
-              const mult = (rand(130, 180)) / 100;
-              const sale = Math.round(h.cost * mult);
-              const profit = sale - h.mortgage;
-              S.cash += profit;
-              log(`🏠 賣掉 <b>${h.name}</b>，售價 ${fmt(sale)}，扣掉房貸 ${fmt(h.mortgage)}，淨入袋 ${fmt(profit)}。`, "gain");
-              S.houses.splice(i, 1);
-            },
-          })).concat([{ label: "都不賣", run: () => log("選擇不賣出任何房地產。") }]),
-        };
-      } else {
-        return {
-          kind: "market",
-          title: m.desc,
-          desc: "市場事件會自動套用。",
-          stats: [],
-          actions: [
-            { label: "確認", run: () => { const r = m.run(); log(`📊 ${m.desc}：${r}`); } },
-          ],
-        };
-      }
+      return {
+        kind: "market",
+        title: m.desc,
+        desc: "市場事件會自動套用，影響股價、房產估值或你的薪水／稅金。",
+        stats: [],
+        actions: [
+          { label: "確認", run: () => { const r = m.run(); log(`📊 ${m.desc}：${r}`); } },
+        ],
+      };
     }
 
     function makeLifeEvent() {
@@ -894,37 +1052,92 @@
       };
     }
 
-    // ---------- 月結 ----------
-    function nextMonth() {
-      if (S.gameOver) return;
-      // 結算現金流
+    // ---------- 擲骰子 / 移動 / 月結 ----------
+    const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+
+    async function rollDice() {
+      if (!S || S.gameOver || isRolling || currentEvent) return;
+      isRolling = true;
+      const steps = rand(1, 6);
+      lastDice = steps;
+      renderBoard();
+      renderEvent();
+
+      // 骰子搖一下，再開始移動動畫
+      await sleep(420);
+
+      for (let i = 0; i < steps; i++) {
+        S.position = (S.position + 1) % BOARD.length;
+        renderBoard();
+        const sp = BOARD[S.position];
+        const isLast = (i === steps - 1);
+        // 經過（不是停留）PAYDAY 就直接月結
+        if (sp.type === "payday" && !isLast) {
+          const ended = doPayday();
+          renderAll();
+          if (ended) { isRolling = false; return; }
+        }
+        await sleep(280);
+      }
+
+      isRolling = false;
+      // 處理停留格
+      const sp = BOARD[S.position];
+      if (sp.type === "payday") {
+        const ended = doPayday();
+        renderAll();
+        if (ended) return;
+      } else {
+        currentEvent = makeEventForType(sp.type);
+      }
+      renderAll();
+    }
+
+    function makeEventForType(type) {
+      if (type === "deal")   return makeDealEvent();
+      if (type === "doodad") return makeDoodadEvent();
+      if (type === "market") return makeMarketEvent();
+      if (type === "life")   return makeLifeEvent();
+      return null;
+    }
+
+    // 月結：結算現金流、推進月份、破產與勝利檢查、行情漂移
+    // 回傳 true 表示遊戲已結束
+    function doPayday() {
       const t = computeMonthly();
       S.cash += t.cashflow;
       S.month += 1;
 
       log(
-        `📅 第 ${S.month - 1} 月結算：收入 ${fmt(t.income)}、支出 ${fmt(t.expense)}、` +
+        `📅 第 ${S.month - 1} 月 PAYDAY：收入 ${fmt(t.income)}、支出 ${fmt(t.expense)}、` +
         `現金流 <b class="${t.cashflow >= 0 ? "gain" : "loss"}">${fmt(t.cashflow)}</b>。`
       );
 
-      // 破產檢查：現金 < 0 持續超過 2 月就 GG
+      // 房地產與生意每月行情會微幅漂移
+      driftMarketValues();
+
       if (S.cash < 0) {
         S.bankruptStreak += 1;
-        if (S.bankruptStreak >= 2) {
-          return endGame(false);
-        }
+        if (S.bankruptStreak >= 2) { endGame(false); return true; }
       } else {
         S.bankruptStreak = 0;
       }
 
-      // 勝利檢查：被動 ≥ 支出
-      if (t.passive >= t.expense) {
-        return endGame(true);
-      }
+      if (t.passive >= t.expense) { endGame(true); return true; }
+      return false;
+    }
 
-      // 抽事件
-      currentEvent = drawEvent();
-      renderAll();
+    function driftMarketValues() {
+      S.houses.forEach(h => {
+        const r = rand(-3, 5) / 100; // -3% ~ +5%
+        const next = Math.round(h.marketValue * (1 + r));
+        // 至少不低於剩餘房貸的 80%，避免賣出永遠賠
+        h.marketValue = Math.max(Math.round(h.mortgage * 0.8), next);
+      });
+      S.biz.forEach(b => {
+        const r = rand(-4, 4) / 100;
+        b.marketValue = Math.max(0, Math.round(b.marketValue * (1 + r)));
+      });
     }
 
     // 計算「顯示用 + 實際結算用」的月度數據
@@ -1051,9 +1264,12 @@
       $("net-worth").textContent = fmt(a.netWorth);
       $("net-worth").className = "r " + (a.netWorth >= 0 ? "good" : "bad");
 
-      // 「下一個月」按鈕：有未處理事件或遊戲結束時禁用
-      $("btn-next").disabled = !!currentEvent || S.gameOver;
-      $("btn-next").textContent = currentEvent ? "請先處理本月事件" : "下一個月 ▶";
+      // 「擲骰子」按鈕：有未處理事件、骰子滾動中、或遊戲結束時禁用
+      $("btn-next").disabled = !!currentEvent || S.gameOver || isRolling;
+      if (S.gameOver)         $("btn-next").textContent = "遊戲結束";
+      else if (isRolling)     $("btn-next").textContent = "🎲 移動中…";
+      else if (currentEvent)  $("btn-next").textContent = "請先處理本回合事件";
+      else                    $("btn-next").textContent = "🎲 擲骰子";
 
       // 還款按鈕
       $("btn-payoff-cc").disabled  = S.ccLoan === 0  || S.cash < S.ccLoan;
@@ -1063,6 +1279,8 @@
       $("btn-payoff-car").textContent = S.carLoan ? `還清車貸 (${fmt(S.carLoan)})`   : "無車貸";
       $("btn-payoff-edu").textContent = S.eduLoan ? `還清學貸 (${fmt(S.eduLoan)})`   : "無學貸";
 
+      // 地圖
+      renderBoard();
       // 持有
       renderHoldings();
       // 事件
@@ -1071,30 +1289,127 @@
       renderLog();
     }
 
+    function renderBoard() {
+      const el = $("board");
+      if (!el) return;
+      el.innerHTML = "";
+
+      // 18 個外圈格子
+      BOARD.forEach((sp, i) => {
+        const [row, col] = cellGridArea(i);
+        const div = document.createElement("div");
+        div.className = `cell type-${sp.type}` + (S && S.position === i ? " active" : "");
+        div.style.gridArea = `${row} / ${col}`;
+        div.innerHTML =
+          `<div class="icon">${SPACE_ICON[sp.type]}</div>` +
+          `<div class="name">${sp.name}</div>`;
+        if (S && S.position === i) {
+          const tk = document.createElement("div");
+          tk.className = "token";
+          tk.title = "你在這裡";
+          div.appendChild(tk);
+        }
+        el.appendChild(div);
+      });
+
+      // 中央資訊區：骰子 + 提示
+      const center = document.createElement("div");
+      center.className = "cell center";
+      const cur = S ? BOARD[S.position] : BOARD[0];
+      const diceText = lastDice != null ? lastDice : "🎲";
+      const tip = !S ? "選擇職業開始"
+        : isRolling   ? "前進中…"
+        : currentEvent ? "請先處理事件"
+        : (cur && cur.type === "payday")
+            ? "你在 PAYDAY，可以再擲骰子繼續"
+            : "按下方「🎲 擲骰子」前進";
+      center.innerHTML =
+        `<div class="dice ${isRolling ? "rolling" : ""}">${diceText}</div>` +
+        `<div class="center-info">` +
+          `目前位置：<b>${cur ? cur.name : "—"}</b>` +
+          `<br/>${tip}` +
+        `</div>`;
+      el.appendChild(center);
+
+      // badge
+      const bb = $("board-badge");
+      if (bb) {
+        bb.textContent = lastDice != null
+          ? `上次骰子：${lastDice}`
+          : "擲骰子前進";
+      }
+    }
+
     function renderHoldings() {
       const el = $("holdings");
       el.innerHTML = "";
+
+      // 統一格式：把賣出損益渲染成有顏色的小段
+      const plHtml = (pl, costBase) => {
+        const pct = costBase > 0 ? (pl / costBase * 100) : 0;
+        const cls = pl >= 0 ? "good" : "bad";
+        const sign = pl >= 0 ? "+" : "";
+        return `<b class="${cls}">${sign}${fmt(pl)}（${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%）</b>`;
+      };
+
       const items = [
-        ...S.stocks.map(s => ({
-          title: `📈 ${s.name} (${s.ticker}) ×${s.shares}`,
-          meta: `每股 ${fmt(s.price)}　月配息 ${fmt(s.dividend * s.shares)}　市值 ${fmt(s.shares * s.price)}`,
-          sell: () => {
-            const sale = s.shares * s.price;
-            S.cash += sale;
-            log(`📈 賣掉 <b>${s.name}</b> ${s.shares} 股，套現 ${fmt(sale)}。`, "gain");
-            S.stocks = S.stocks.filter(x => x !== s);
-            renderAll();
-          },
-        })),
-        ...S.houses.map(h => ({
-          title: `🏠 ${h.name}`,
-          meta: `成本 ${fmt(h.cost)}　月淨現金流 ${fmt(h.cashflow)}　剩餘房貸 ${fmt(h.mortgage)}`,
-        })),
-        ...S.biz.map(b => ({
-          title: `💼 ${b.name}`,
-          meta: `成本 ${fmt(b.cost)}　月現金流 ${fmt(b.cashflow)}`,
-        })),
+        ...S.stocks.map(s => {
+          const market = s.shares * s.price;
+          const cost   = s.shares * s.avgCost;
+          const pl     = market - cost;
+          return {
+            title: `📈 ${s.name} (${s.ticker}) ×${s.shares}`,
+            meta: `現價 ${fmt(s.price)}　均價 ${fmt(Math.round(s.avgCost))}　月配息 ${fmt(s.dividend * s.shares)}　市值 ${fmt(market)}`,
+            sellInfo: `🔻 賣出可得 <b>${fmt(market)}</b>　損益 ${plHtml(pl, cost)}`,
+            sellLabel: `賣出（${fmt(market)}）`,
+            sell: () => {
+              S.cash += market;
+              const verb = pl >= 0 ? "賺" : "賠";
+              const cls  = pl >= 0 ? "gain" : "loss";
+              log(`📈 賣掉 <b>${s.name}</b> ${s.shares} 股，套現 ${fmt(market)}（${verb} ${fmt(Math.abs(pl))}）。`, cls);
+              S.stocks = S.stocks.filter(x => x !== s);
+              renderAll();
+            },
+          };
+        }),
+        ...S.houses.map(h => {
+          const proceeds = h.marketValue - h.mortgage;   // 賣掉後實際入袋
+          const pl       = proceeds - h.downpayment;     // 相對頭期款的損益
+          return {
+            title: `🏠 ${h.name}`,
+            meta: `成本 ${fmt(h.cost)}　當前估值 ${fmt(h.marketValue)}　剩餘房貸 ${fmt(h.mortgage)}　月淨現金流 ${fmt(h.cashflow)}`,
+            sellInfo: `🔻 賣出入袋 <b>${fmt(proceeds)}</b>（已扣房貸）　相對頭期款 ${plHtml(pl, h.downpayment)}`,
+            sellLabel: `賣出（入袋 ${fmt(proceeds)}）`,
+            sell: () => {
+              S.cash += proceeds;
+              const verb = pl >= 0 ? "賺" : "賠";
+              const cls  = pl >= 0 ? "gain" : "loss";
+              log(`🏠 賣掉 <b>${h.name}</b>，售價 ${fmt(h.marketValue)}，扣房貸 ${fmt(h.mortgage)}，入袋 ${fmt(proceeds)}（相對頭期款 ${verb} ${fmt(Math.abs(pl))}）。`, cls);
+              S.houses = S.houses.filter(x => x !== h);
+              renderAll();
+            },
+          };
+        }),
+        ...S.biz.map(b => {
+          const proceeds = b.marketValue;
+          const pl       = proceeds - b.cost;
+          return {
+            title: `💼 ${b.name}`,
+            meta: `成本 ${fmt(b.cost)}　當前估值 ${fmt(b.marketValue)}　月現金流 ${fmt(b.cashflow)}`,
+            sellInfo: `🔻 賣出可得 <b>${fmt(proceeds)}</b>　損益 ${plHtml(pl, b.cost)}`,
+            sellLabel: `賣出（${fmt(proceeds)}）`,
+            sell: () => {
+              S.cash += proceeds;
+              const verb = pl >= 0 ? "賺" : "賠";
+              const cls  = pl >= 0 ? "gain" : "loss";
+              log(`💼 賣掉 <b>${b.name}</b>，套現 ${fmt(proceeds)}（${verb} ${fmt(Math.abs(pl))}）。`, cls);
+              S.biz = S.biz.filter(x => x !== b);
+              renderAll();
+            },
+          };
+        }),
       ];
+
       $("hold-badge").textContent = `${items.length} 項`;
       if (items.length === 0) {
         el.innerHTML = `<div class="muted" style="font-size:13px;">尚未持有任何資產。買進股票、房地產、小生意都會在此顯示。</div>`;
@@ -1103,14 +1418,20 @@
       items.forEach(it => {
         const row = document.createElement("div");
         row.className = "hold-item";
+
         const left = document.createElement("div");
-        left.innerHTML = `<div>${it.title}</div><div class="meta">${it.meta}</div>`;
+        left.className = "body";
+        left.innerHTML =
+          `<div>${it.title}</div>` +
+          `<div class="meta">${it.meta}</div>` +
+          (it.sellInfo ? `<div class="sell-info">${it.sellInfo}</div>` : "");
+
         const right = document.createElement("div");
         right.className = "actions";
         if (it.sell) {
           const b = document.createElement("button");
           b.className = "btn ghost small";
-          b.textContent = "賣出";
+          b.textContent = it.sellLabel || "賣出";
           b.onclick = it.sell;
           right.appendChild(b);
         }
@@ -1122,11 +1443,14 @@
 
     function renderEvent() {
       const area = $("event-area");
+      const badge = $("event-badge");
       if (!currentEvent) {
-        area.innerHTML = `<div class="muted" style="font-size:13px;">點擊下方「下一個月」抽取機會卡或事件。</div>`;
+        if (badge) badge.textContent = "等待擲骰子";
+        area.innerHTML = `<div class="muted" style="font-size:13px;">點擊地圖中央「🎲 擲骰子」開始你的人生旅程。</div>`;
         return;
       }
       const e = currentEvent;
+      if (badge) badge.textContent = kindLabel(e.kind);
       const html =
         `<div class="event kind-${e.kind}">` +
         `<div class="kind">${kindLabel(e.kind)}</div>` +
@@ -1176,8 +1500,8 @@
         "每個職業有不同的<b>薪水</b>、<b>支出</b>和<b>負債</b>。" +
         "看似薪水高就贏？其實「<b>淨現金流</b>」才是決定你能否累積資產的關鍵。";
       $("modal-tip").innerHTML =
-        `<b>玩法</b>：每按一次「下一個月」會抽機會卡。看到好的<b>會帶來現金流</b>的資產（房子／生意／高息股）就買，` +
-        `避開不必要的開銷。當<b>被動收入 ≥ 總支出</b>，遊戲勝利！`;
+        `<b>玩法</b>：在「人生地圖」上<b>🎲 擲骰子</b>前進 1~6 步，停在哪一格就觸發對應事件（機會卡、額外開支、市場事件、人生事件）。` +
+        `每經過 <b>💰 PAYDAY</b> 就月結一次。看到好的<b>會生現金流</b>的資產就買，當<b>被動收入 ≥ 總支出</b>就贏了！`;
       const body = $("modal-body");
       body.innerHTML = "";
       const grid = document.createElement("div");
@@ -1226,13 +1550,14 @@
     }
 
     // ---------- 綁定 ----------
-    $("btn-next").onclick = nextMonth;
+    $("btn-next").onclick = rollDice;
     $("btn-restart").onclick = showStartScreen;
     $("btn-payoff-cc").onclick = () => payoff("cc");
     $("btn-payoff-car").onclick = () => payoff("car");
     $("btn-payoff-edu").onclick = () => payoff("edu");
 
-    // 初始：顯示開始畫面
+    // 初始：先把空白地圖畫出來，再顯示開始畫面
+    renderBoard();
     showStartScreen();
   </script>
 </body>
