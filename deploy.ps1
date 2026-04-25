@@ -18,6 +18,11 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Force UTF-8 output so Chinese / emoji shown via Write-Host won't become mojibake on PS 5.1.
+# git itself already outputs UTF-8 on Windows, so this just lines our own Write-Host up with it.
+try { [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new() } catch {}
+$OutputEncoding = [System.Text.UTF8Encoding]::new()
+
 # Move into the folder where this script lives, so it works no matter where you call it from.
 Set-Location -Path $PSScriptRoot
 
